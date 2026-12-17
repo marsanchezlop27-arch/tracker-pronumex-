@@ -2700,6 +2700,12 @@ function normalizarCargados(){
       cambio=true;
     }
   });
+  // Restos: SIEMPRE se toman de la columna Restos del PTR (res). Solo si el PTR no trae Restos se usa T. Restos del Detalle.
+  (S.rows||[]).forEach(function(r){
+    if(!r) return;
+    var tr=parseFloat(r.tr)||0, res=parseFloat(r.res)||0;
+    if(res>0 && tr!==res){ r.tr=String(r.res); r._trDePTR=true; }
+  });
   if(cambio && fbIsAdmin && typeof fbSave==='function'){ try{ fbSave(); }catch(e){} }
 }
 function recuperarPallets(){
@@ -7736,7 +7742,7 @@ function fbSave(){
       const _trimRow=function(r){
         return {
           emb:_s(r.emb),nom:_s(r.nom),sem:_s(r.sem),ci:_s(r.ci),
-          contenedor:_s(r.contenedor),con:_s(r.con),pal:_s(r.pal),tra:_s(r.tra),com:_s(r.com),
+          contenedor:_s(r.contenedor),con:_s(r.con),pal:_s(r.pal),res:_s(r.res),tra:_s(r.tra),com:_s(r.com),
           pt:_n(r.pt),pr:_n(r.pr),pc:_n(r.pc),
           tr:_s(r.tr),ar:_s(r.ar),
           estop:_s(r.estop),prio:_b(r.prio),prioNum:_n(r.prioNum),
