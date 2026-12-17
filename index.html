@@ -507,7 +507,8 @@ tr.row-sel{outline:1px solid rgba(56,189,248,.75);outline-offset:-1px}
 /* ═══ MEJORAS: tracker maestro más compacto ═══ */
 #tk-table td{padding:3px 5px!important}
 #tk-table thead tr:last-child th{padding:5px 5px!important;font-size:9px}
-#tk-table td:nth-child(3){max-width:130px!important}
+#tk-table td:nth-child(4){max-width:130px!important}
+#tk-table td.tk-stg{padding:3px 2px!important;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;color:var(--cyan)}
 #tk-table .pb{min-width:46px;gap:3px}
 #tk-table .pn{min-width:22px;font-size:9px}
 #tk-table .edt{min-width:54px}
@@ -890,13 +891,14 @@ html[data-theme="light"] .btn[style*="var(--brand)"]{color:#6B7400!important;bor
       <table id="tk-table">
         <thead>
           <tr>
-            <th colspan="5" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px">IDENTIFICACIÓN</th>
+            <th colspan="6" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px">IDENTIFICACIÓN</th>
             <th colspan="6" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px">CARGA</th>
             <th colspan="3" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px;color:var(--cyan)">ASIGNACIÓN</th>
             <th colspan="2" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px;color:var(--purple)">VERIFICACIÓN</th>
           </tr>
           <tr>
             <th style="width:30px;text-align:center">#</th>
+            <th data-c="stg" onclick="sort(this)" title="Staying del Detalle: PR asignada al embarque" style="width:48px;min-width:44px;max-width:56px;text-align:center">PR</th>
             <th data-c="emb" onclick="sort(this)" style="min-width:88px">Embarque</th>
             <th data-c="nom" onclick="sort(this)" style="min-width:120px">Cliente</th>
             <th data-c="sem" onclick="sort(this)" style="min-width:100px">Semáforo</th>
@@ -1811,6 +1813,7 @@ function patchDetPtr(){
       r.tra = fc(D,['Unidad','No. Unidad','No Unidad','Placa','Tracto','Transportista'])||r.tra;
       r.con = getCortina(D)||r.con; // convert DI-N → 'Rampa N'
       r.contenedor = fc(D,['# Contenedor','Contenedor'])||r.contenedor;
+      r.stg = String(fc(D,['Staying','Stayin','Staging'])||'').trim()||r.stg||'';
     }
     const P = ptrMap[r.emb] || (r._wmsEmb&&ptrMap[r._wmsEmb]) || {};
     if(Object.keys(P).length){
@@ -2000,6 +2003,7 @@ function build(){
       tf:  fc(D,['T. Faltantes','T.Faltantes','faltantes']) || '',
       con: getCortina(D), // from DETALLE 'Cortina' col, must be DI-N
       contenedor: fc(D,['# Contenedor','contenedor','Contenedor']) || '', // Container ID for grouping
+      stg: String(fc(D,['Staying','Stayin','Staging'])||'').trim(), // PR asignada (Detalle)
       com: fc(D,['Comentarios:','Comentarios','comentarios','comentario']) || '',
       tu:  'PRIMERO',
       al:  '',
@@ -2045,7 +2049,7 @@ function build(){
         if((_pushed.pal===''||_pushed.pal==null) && _pv.pal) _pushed.pal=_pv.pal;
         if((_pushed.res===''||_pushed.res==null) && _pv.res) _pushed.res=_pv.res;
         if(!detRows.length){
-          ['pt','pr','pc','tr','ar','tf','contenedor'].forEach(function(f){
+          ['pt','pr','pc','tr','ar','tf','contenedor','stg'].forEach(function(f){
             if((_pushed[f]===null||_pushed[f]===undefined||_pushed[f]==='') && _pv[f]!==undefined) _pushed[f]=_pv[f];
           });
         }
@@ -2832,7 +2836,7 @@ function render(){
   const tb=g('tb');
   if(!tb) return;
   if(!rows.length){
-    tb.innerHTML=`<tr><td colspan="16" style="text-align:center;padding:36px;color:var(--text3)">Sin resultados</td></tr>`;
+    tb.innerHTML=`<tr><td colspan="17" style="text-align:center;padding:36px;color:var(--text3)">Sin resultados</td></tr>`;
     g('tf').textContent=''; return;
   }
 
@@ -2876,6 +2880,7 @@ function render(){
 
     return `<tr class="${rc}" data-emb="${es(r.emb)}" style="border-left:3px solid ${leftClr}">
       <td style="text-align:center;padding:3px 5px"><span class="pos-num${isDesplazado?'" style="color:var(--purple)':''}">${posNum}</span></td>
+      <td class="tk-stg" title="${es(r.stg||'')}">${r.stg?es(String(r.stg).trim()):'<span style="color:var(--text3);font-weight:400">—</span>'}</td>
       <td class="m" style="font-weight:700;font-size:10px;padding:3px 4px;color:${r.prio?'#FACC15':'var(--text)'}">
         ${es(r.emb)}
         ${r._wmsMatch?`<div style="font-size:9px;color:var(--amber);font-family:'IBM Plex Mono',monospace;margin-top:2px">WMS:${r._wmsEmb}</div>`:''}
@@ -7785,7 +7790,7 @@ function fbSave(){
       const _trimRow=function(r){
         return {
           emb:_s(r.emb),nom:_s(r.nom),sem:_s(r.sem),ci:_s(r.ci),
-          contenedor:_s(r.contenedor),con:_s(r.con),pal:_s(r.pal),res:_s(r.res),tra:_s(r.tra),com:_s(r.com),
+          contenedor:_s(r.contenedor),stg:_s(r.stg),con:_s(r.con),pal:_s(r.pal),res:_s(r.res),tra:_s(r.tra),com:_s(r.com),
           pt:_n(r.pt),pr:_n(r.pr),pc:_n(r.pc),
           tr:_s(r.tr),ar:_s(r.ar),
           estop:_s(r.estop),prio:_b(r.prio),prioNum:_n(r.prioNum),
@@ -8373,9 +8378,9 @@ function applyRowSelection(){
   tb.querySelectorAll('tr[data-emb]').forEach(function(tr){
     var row=_rowByEmb(tr.getAttribute('data-emb'));
     var com=row&&row.com?String(row.com).trim():'';
-    if(com&&tr.children[1]){
+    if(com&&tr.children[2]){
       var m=document.createElement('span'); m.className='com-mark'; m.textContent='💬'; m.title=com;
-      tr.children[1].appendChild(m);
+      tr.children[2].appendChild(m);
     }
   });
   if(!_selEmb) return;
@@ -8388,14 +8393,14 @@ function applyRowSelection(){
   b.className='cnt-bubble'+(cnt?'':' empty');
   b.textContent='📦 '+(cnt||'Sin contenedor');
   b.title='# Contenedor (del Detalle)';
-  if(tr.children[1]) tr.children[1].appendChild(b);
+  if(tr.children[2]) tr.children[2].appendChild(b);
   var com=row&&row.com?String(row.com).trim():'';
-  if(com&&tr.children[1]){
+  if(com&&tr.children[2]){
     var b2=document.createElement('div');
     b2.className='cnt-bubble com';
     b2.textContent='💬 '+com;
     b2.title='Comentario del flete';
-    tr.children[1].appendChild(b2);
+    tr.children[2].appendChild(b2);
   }
 }
 document.addEventListener('click',function(e){
