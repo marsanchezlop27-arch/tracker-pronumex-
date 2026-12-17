@@ -1746,12 +1746,42 @@ function removeDupCols(aoa){
 
 
 // Actualiza Detalle/PTR sin recargar el semáforo
+// ── PTR: columna Restos (tolera variantes del encabezado y varias filas por embarque) ──
+function _ptrNorm(k){ return String(k).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z%]/g,''); }
+function ptrRestosDeFila(row){
+  var keys=Object.keys(row||{}), best=null;
+  for(var i=0;i<keys.length;i++){
+    var n=_ptrNorm(keys[i]);
+    if(n.indexOf('%')>=0 || n.indexOf('armad')>=0) continue;
+    if(n==='restos'||n==='resto'||n==='totalrestos'||n==='restostotal'||n==='restospendientes'){
+      var v=row[keys[i]]; if(v!==''&&v!=null&&!isNaN(parseFloat(v))){ if(best===null||n==='restos') best=parseFloat(v); }
+    }
+  }
+  if(best===null){ var f=fc(row,['Restos','restos']); if(f!==''&&!isNaN(parseFloat(f))) best=parseFloat(f); }
+  return best;
+}
+function ptrBuildResMap(ptrRows){
+  var m={};
+  (ptrRows||[]).forEach(function(r){
+    var k=nk(fc(r,['No. Embarque','embarque','Embarque'])); if(!k || !/^\d+$/.test(String(k))) return;   // ignora filas como "TOTALES"
+    var v=ptrRestosDeFila(r); if(v===null) return;
+    if(m[k]===undefined || v>m[k]) m[k]=v;   // si el flete trae varias filas, se toma el mayor
+  });
+  return m;
+}
+function ptrDiag(ptrRows,resMap){
+  if(!ptrRows||!ptrRows.length) return '';
+  var cols=Object.keys(ptrRows[0]||{}).join(' | ');
+  var nRes=Object.keys(resMap||{}).filter(function(k){return resMap[k]>0;}).length;
+  return ' · PTR: '+ptrRows.length+' filas, '+nRes+' fletes con Restos>0. Columnas: '+cols.substring(0,160);
+}
 function patchDetPtr(){
   console.log('[PATCHDETPTR START] S.rows='+S.rows.length+' buf.det='+(S.buf.det?'OK':'missing')+' buf.ptr='+(S.buf.ptr?'OK':'missing'));
 
   const detRows = S.buf.det ? toObjects(parseSlot(S.buf.det)) : [];
   const ptrRows = S.buf.ptr ? toObjects(parseSlot(S.buf.ptr)) : [];
   const detMap = {}, comMap = {}; S.ptrMap = S.ptrMap || {}; const ptrMap = S.ptrMap;
+  const resMap = ptrBuildResMap(ptrRows);
   detRows.forEach(r=>{
     const k = nk(fc(r,['No. Embarque','embarque','Embarque','Folio','folio']));
     if(k) detMap[k] = r;
@@ -1787,6 +1817,7 @@ function patchDetPtr(){
       r.pal = fc(P,['Pallets','pallets','Pallet','Tarimas','Total Pallets'])||r.pal;
       r.res = fc(P,['Restos','restos'])||r.res;
     }
+    { const _rv = resMap[r.emb]!==undefined?resMap[r.emb]:((r._wmsEmb&&resMap[r._wmsEmb]!==undefined)?resMap[r._wmsEmb]:undefined); if(_rv!==undefined) r.res = String(_rv); }
     const ue = S.userEdits[r.emb]||{};
     // Restore operational fields — com always from DETALLE, not from userEdits
     ['estop','monta','verif','precarga','prio','prioNum'].forEach(f=>{
@@ -1807,7 +1838,7 @@ function patchDetPtr(){
   ['kRow','tabs','btnExp','btnRecalc','btnReporte','btnMontaBoard'].forEach(id=>{
     const el = g(id); if(el) el.classList.remove('hidden');
   });
-  document.getElementById('st').textContent = 'Detalle/PTR actualizados — semáforo sin cambios.';
+  document.getElementById('st').textContent = 'Detalle/PTR actualizados — semáforo sin cambios.'+ptrDiag(ptrRows,resMap);
   fbSave();
 
 }
@@ -1888,6 +1919,8 @@ function build(){
     const k=nk(fc(r,['No. Embarque','embarque']));
     if(k) ptrMap[k]=r;
   });
+  const resMap=ptrBuildResMap(ptrRows);
+  S._ptrDiag=ptrDiag(ptrRows,resMap);
 
   // Debug samples
   const semSample=semRows.slice(0,6).map(r=>nk(fc(r,['embarque','No. De Embarque','Embarque'])));
@@ -1957,7 +1990,7 @@ function build(){
       })(),
       // From PTR
       pal: fc(P,['Pallets','pallets','Pallet','Tarimas','Total Pallets']) || '',
-      res: fc(P,['Restos','restos'])   || '',
+      res: (resMap[ptrKey]!==undefined?String(resMap[ptrKey]):(resMap[k]!==undefined?String(resMap[k]):(fc(P,['Restos','restos'])||''))),
       // From DETALLE (enrichment — optional)
       pt:  pct(fc(D,['% Tareas','%Tareas','Tareas','TAREAS','tareas'])),
       pr:  pct(fc(D,['% Restos','%Restos','Restos','RESTOS','restos'])),
@@ -2085,7 +2118,7 @@ function build(){
   document.getElementById('btnMontaBoard')?.classList.remove('hidden');
   g('stp1').classList.remove('active'); g('stp1').classList.add('done');
   g('stp2').classList.add('active');
-  document.getElementById('st').textContent=S.rows.length+' fletes del semáforo activos.';
+  document.getElementById('st').textContent=S.rows.length+' fletes del semáforo activos.'+(S._ptrDiag||'');
   // Sync customBy into CUST.historial
   if(typeof _custSyncFromRows==='function') _custSyncFromRows();
   // Capture base ar values at turno start (first build only, after patchDetPtr)
