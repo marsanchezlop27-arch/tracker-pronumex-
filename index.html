@@ -1425,6 +1425,55 @@ function updateTopbarSup(){
 const alertedEmbs = new Set(); // track which embarques already triggered alert
 let dismissedAt = 0;           // timestamp of last manual dismiss
 
+function parseCitaG(ci){
+  if(!ci) return null;
+  let d=new Date(ci); if(!isNaN(d)) return d;
+  const s=String(ci).trim();
+  let m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})[,\s]+(\d{1,2}):(\d{2})\s*([ap])[\s.]*/i);
+  if(m){
+    let yyyy=m[3].length===2?'20'+m[3]:m[3]; let h=parseInt(m[4]);
+    if(m[6].toLowerCase()==='p'&&h<12) h+=12; if(m[6].toLowerCase()==='a'&&h===12) h=0;
+    return new Date(yyyy+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')+'T'+String(h).padStart(2,'0')+':'+m[5]+':00');
+  }
+  m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})[,\s]+(\d{1,2}):(\d{2})/);
+  if(m){
+    let yyyy=m[3].length===2?'20'+m[3]:m[3];
+    return new Date(yyyy+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')+'T'+m[4].padStart(2,'0')+':'+m[5]+':00');
+  }
+  return null;
+}
+function _esCargado(r){ return r.estop==='CARGADO' || r.pc===100; }
+// Horas que le faltan a un flete. Usa la cita (ci) y el texto del semáforo ("2h 8m restantes");
+// si no coinciden (cita vacía o corrida por zona horaria), manda el texto del semáforo ajustado por el tiempo transcurrido.
+function horasRest(r){
+  const now=Date.now();
+  let hCi=null;
+  const d=parseCitaG(r.ci);
+  if(d && !isNaN(d)) hCi=(d.getTime()-now)/3600000;
+  let hTxt=null;
+  const s=String(r.sem||'').toLowerCase();
+  if(s.includes('fuera')){ hTxt=-1; }
+  else {
+    const m1=s.match(/(\d+)\s*h\s*(\d+)\s*m/), m2=s.match(/(\d+)\s*m\s*restantes?/), m3=s.match(/(\d+)\s*h\s*restantes?/);
+    let base=null;
+    if(m1) base=parseInt(m1[1])+parseInt(m1[2])/60; else if(m2) base=parseInt(m2[1])/60; else if(m3) base=parseInt(m3[1]);
+    if(base!==null){
+      const t0=Math.max(S._lastBuildTs||0, window._lastAppliedBuildTs||0);
+      const elapsed=t0?Math.max(0,(now-t0)/3600000):0;
+      hTxt=base-elapsed;
+    }
+  }
+  if(hTxt!==null && hTxt===-1 && s.includes('fuera')) return hCi!==null && hCi<0 ? hCi : -1;
+  if(hTxt!==null && hCi!==null) return Math.abs(hTxt-hCi)<=0.75 ? hCi : hTxt;
+  return hCi!==null ? hCi : hTxt;
+}
+const alerted8Embs = new Set();
+function _notifSO(titulo,cuerpo){
+  try{
+    if(window.Notification && Notification.permission==='granted') new Notification(titulo,{body:cuerpo});
+    else if(window.Notification && Notification.permission==='default') Notification.requestPermission();
+  }catch(e){}
+}
 function ticker(){
   const now = new Date();
   // Update clock
@@ -1450,26 +1499,54 @@ function ticker(){
 
   // Check for 1-hour alert
   if(S.rows.length === 0) return;
+  // Quemándose: menos de 1 hora, o ya vencido y sin cargar
   const riskRows = S.rows.filter(r=>{
-    if(!r.ci || r.estop==='CARGADO' || r.pc===100) return false;
-    const d = new Date(r.ci);
-    if(isNaN(d)) return false;
-    const h = (d - now) / 3600000;
-    return h > 0 && h <= 1;
+    if(_esCargado(r)) return false;
+    const h = horasRest(r);
+    if(h===null||h===undefined) return false;
+    return h <= 1 && h > -12;
+  });
+  const prox8Rows = S.rows.filter(r=>{
+    if(_esCargado(r)) return false;
+    const h = horasRest(r);
+    if(h===null||h===undefined) return false;
+    return h > 1 && h <= 8;
   });
   const newRisk = riskRows.filter(r => !alertedEmbs.has(r.emb));
-  if(newRisk.length > 0){
+  const new8 = prox8Rows.filter(r => !alerted8Embs.has(r.emb));
+  if(newRisk.length > 0 || new8.length > 0){
     newRisk.forEach(r => alertedEmbs.add(r.emb));
+    new8.forEach(r => alerted8Embs.add(r.emb));
     // Only show banner if not dismissed in last 5 min
     if(now.getTime() - dismissedAt > 300000){
-      const names = newRisk.map(r => r.emb + ' — ' + r.nom.substring(0,30)).join('<br>');
-      showAlertBanner(
-        `⚠ ${newRisk.length} flete${newRisk.length>1?'s':''} con menos de 1 hora para su cita:<br><strong>${names}</strong>`
-      );
+      let html='';
+      if(newRisk.length){
+        html += `🔥 ${newRisk.length} flete${newRisk.length>1?'s':''} a punto de quemarse (menos de 1 hora o vencido):<br><strong>${newRisk.map(r=>es(r.emb)+' — '+es(String(r.nom||'').substring(0,30))).join('<br>')}</strong>`;
+        _notifSO('MACRO TOLUCA - Flete por quemarse', newRisk.map(r=>r.emb).join(', '));
+      }
+      if(new8.length){
+        html += (html?'<br><br>':'') + `🕗 ${new8.length} flete${new8.length>1?'s':''} con menos de 8 horas para salir:<br><strong>${new8.map(r=>es(r.emb)+' — '+es(String(r.nom||'').substring(0,30))).join('<br>')}</strong>`;
+        _notifSO('MACRO TOLUCA - Menos de 8 horas', new8.map(r=>r.emb).join(', '));
+      }
+      showAlertBanner(html);
     }
   }
 }
 setInterval(ticker, 1000);
+// Refresca el módulo de Alertas y el globo cada minuto (el tiempo corre aunque nadie cargue archivos)
+setInterval(function(){
+  try{
+    if(!S.rows||!S.rows.length) return;
+    badge();
+    var pa=document.getElementById('p-al');
+    if(pa && !pa.classList.contains('hidden')) alerts();
+  }catch(e){}
+},60000);
+// Permiso de notificaciones del sistema (el navegador lo exige con un clic)
+document.addEventListener('click',function _rq(){
+  try{ if(window.Notification && Notification.permission==='default') Notification.requestPermission(); }catch(e){}
+  document.removeEventListener('click',_rq);
+},{once:true});
 
 function cdClass(h){
   if(h < 0)   return 'overdue';
@@ -1742,7 +1819,7 @@ function build(){
   S.ptrMap = {}; // reset so fresh PTR data is loaded
 
   // Reset alert tracking so new semaforo fires fresh notifications
-  alertedEmbs.clear();
+  alertedEmbs.clear(); alerted8Embs.clear();
   dismissedAt = 0;
   const isFirstLoad = S.rows.length === 0;
   if(isFirstLoad){
@@ -1875,7 +1952,7 @@ function build(){
         if(s.match(/\d{4}-\d{2}-\d{2}/)) return s;
         // Try to parse whatever format comes
         const d=new Date(s);
-        if(!isNaN(d)) return d.toISOString().slice(0,19).replace('T',' ');
+        if(!isNaN(d)){ const z=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds()); }
         return s;
       })(),
       // From PTR
@@ -2756,8 +2833,7 @@ function render(){
       </td>
       <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;font-size:11px" title="${es(r.nom)}">${es(r.nom)}</td>
       <td>${(()=>{
-        const _d=r.ci?new Date(r.ci):null;
-        const _hL=(_d&&!isNaN(_d))?((_d-new Date())/3600000):null;
+        const _hL=(typeof horasRest==='function')?horasRest(r):null;
         const urgente=_hL!==null&&_hL>=0&&_hL<2;
         const badgeCls=urgente?'br':scl(r.sem);
         // Show r.sem label (from XLSX) — respects Fuera de Tiempo etc
@@ -2977,21 +3053,40 @@ function _custLabel(v){
   if(first.length>1) first=first.charAt(0)+first.slice(1).toLowerCase();
   return {short:first, full:p?(p.nombre+' · '+p.id):s};
 }
+var _prioHealAt=0;
 function _adoptRemotePrio(data){
-  // La prioridad que viene de OTRO dispositivo manda sobre una copia local vieja
-  // (salvo que se haya editado aquí hace pocos segundos). Evita que una prioridad quitada "regrese".
+  // Prioridad: gana siempre el cambio MÁS RECIENTE (sello prioTs), no el dispositivo que guarde al último.
+  // Así una copia vieja (otro equipo / celular sin actualizar) ya no revive una prioridad que se quitó.
   if(!data||!data.userEdits||!data.device||data.device===DEVICE_ID) return;
+  var rechazo=false;
   Object.keys(data.userEdits).forEach(function(k){
     var ru=data.userEdits[k]||{};
-    ['prio','prioNum'].forEach(function(f){
+    var lu=(S.userEdits&&S.userEdits[k])||{};
+    if(ru.prio===undefined && ru.prioNum===undefined) return;
+    var rTs=ru.prioTs||0, lTs=lu.prioTs||0;
+    var localReciente = lTs>0 && lTs>rTs;
+    var bloqueado = (typeof isLocalEditLocked==='function') && (isLocalEditLocked(k,'prio')||isLocalEditLocked(k,'prioNum'));
+    if(localReciente || bloqueado){
+      if((ru.prio!==undefined && ru.prio!==lu.prio) || (ru.prioNum!==undefined && ru.prioNum!==lu.prioNum)) rechazo=true;
+      return;
+    }
+    if(!S.userEdits[k]) S.userEdits[k]={};
+    ['prio','prioNum','prioTs'].forEach(function(f){
       if(ru[f]===undefined) return;
-      if(typeof isLocalEditLocked==='function' && isLocalEditLocked(k,f)) return;
-      if(!S.userEdits[k]) S.userEdits[k]={};
       S.userEdits[k][f]=ru[f];
-      var row=(S.rows||[]).find(function(r){ return r.emb===k; });
-      if(row) row[f]=ru[f];
     });
+    var row=(S.rows||[]).find(function(r){ return r.emb===k; });
+    if(row){
+      if(ru.prio!==undefined) row.prio=ru.prio;
+      if(ru.prioNum!==undefined) row.prioNum=ru.prioNum;
+    }
   });
+  // Si la nube trae una prioridad vieja, se corrige subiendo la buena (máx. 1 vez cada 30 s)
+  if(rechazo && fbIsAdmin && Date.now()-_prioHealAt>30000 && typeof fbSave==='function'){
+    _prioHealAt=Date.now();
+    S.rows.forEach(function(r){ var u=S.userEdits[r.emb]; if(u&&u.prio!==undefined){ r.prio=u.prio; if(u.prioNum!==undefined) r.prioNum=u.prioNum; } });
+    try{ fbSave(); }catch(e){}
+  }
 }
 function acFilter(inp, lista, idx, field){
   const dropId='ac-drop-'+field.slice(0,1)+'-'+idx;
@@ -3170,7 +3265,7 @@ function kpi(filteredRows){
 function badge(){
   // Only count truly relevant unique alerts
   const relevant = alertsRelevant();
-  const n = relevant.fuera.length + relevant.riesgo.length + relevant.nuevos.length + relevant.desplazados.length + relevant.cambioTurno.length;
+  const n = relevant.fuera.length + relevant.riesgo.length + relevant.nuevos.length + relevant.desplazados.length + relevant.cambioTurno.length + relevant.prox8.length;
   g('aBdg').innerHTML=n?`<span class="b ba" style="font-size:9px;padding:1px 6px">${n}</span>`:'';
 }
 
@@ -3179,7 +3274,7 @@ function alertsRelevant(){
   const now = new Date();
 
   // Fuera de tiempo
-  const fuera = S.rows.filter(r=>r.sem&&r.sem.toLowerCase().includes('fuera'));
+  const fuera = S.rows.filter(r=>r.sem&&r.sem.toLowerCase().includes('fuera')&&!_esCargado(r));
 
     // Parse cita date — handles es-MX short format dd/mm/yy h:mm a.m./p.m. and ISO
   function parseCita(ci){
@@ -3208,11 +3303,18 @@ function alertsRelevant(){
   // Riesgo: menos de 2 horas para la cita (pero no fuera)
   const riesgo = S.rows.filter(r=>{
     if(r.sem&&r.sem.toLowerCase().includes('fuera')) return false;
-    if(!r.ci) return false;
-    const d=parseCita(r.ci); if(!d||isNaN(d)) return false;
-    const h=(d-now)/3600000;
+    if(_esCargado(r)) return false;
+    const h=horasRest(r); if(h===null||h===undefined) return false;
     return h>=-1 && h<2;
   });
+
+  // Próximos: entre 2 y 8 horas para la cita (sin cargar)
+  const prox8 = S.rows.filter(r=>{
+    if(r.sem&&r.sem.toLowerCase().includes('fuera')) return false;
+    if(_esCargado(r)) return false;
+    const h=horasRest(r); if(h===null||h===undefined) return false;
+    return h>=2 && h<=8;
+  }).sort((a,b)=>horasRest(a)-horasRest(b));
 
   // Nuevos: fletes que no existían en el semáforo anterior
   const nuevos = S.rows.filter(r=>r.est==='NUEVO');
@@ -3227,7 +3329,7 @@ function alertsRelevant(){
     return true;
   });
 
-  return { fuera, riesgo, nuevos, desplazados, cambioTurno };
+  return { fuera, riesgo, nuevos, desplazados, cambioTurno, prox8 };
 }
 
 
@@ -3249,8 +3351,8 @@ function getVacacionesAlerts(){
 
 function alerts(){
   const l=g('alList');
-  const { fuera, riesgo, nuevos, desplazados, cambioTurno } = alertsRelevant();
-  const total = fuera.length + riesgo.length + nuevos.length + desplazados.length + cambioTurno.length;
+  const { fuera, riesgo, nuevos, desplazados, cambioTurno, prox8 } = alertsRelevant();
+  const total = fuera.length + riesgo.length + nuevos.length + desplazados.length + cambioTurno.length + prox8.length;
 
   // ── Vacation alerts ──────────────────────────────────
   const vacAlerts = getVacacionesAlerts();
@@ -3266,13 +3368,14 @@ function alerts(){
 
   function card(r, tipo){
     const colorMap = {
-      fuera:'var(--red)', riesgo:'var(--amber)', nuevo:'var(--cyan)', desplazado:'var(--purple)', turno:'var(--amber)'
+      fuera:'var(--red)', prox8:'var(--cyan)', riesgo:'var(--amber)', nuevo:'var(--cyan)', desplazado:'var(--purple)', turno:'var(--amber)'
     };
     const labelMap = {
       fuera:'<span class="b br">🔴 FUERA DE TIEMPO</span>',
       riesgo:'<span class="b ba">⚠ MENOS DE 2 HORAS</span>',
       nuevo:'<span class="b bc">🆕 FLETE NUEVO</span>',
       turno:'<span class="b ba">🔁 CAMBIÓ DE TURNO</span>',
+      prox8:'<span class="b bc">🕗 MENOS DE 8 HORAS</span>',
       desplazado:'<span class="b" style="background:rgba(139,92,246,.2);color:#C4B5FD;border:1px solid rgba(139,92,246,.3)">⬇ POSICIÓN ADELANTADA</span>'
     };
     const border = colorMap[tipo];
@@ -3282,7 +3385,8 @@ function alerts(){
     const sem = r.sem||r.sem||'—';
     const emb = r.emb||r.emb;
     const _tl={'1':'1er turno','2':'2do turno','3':'3er turno'};
-    const extra = tipo==='turno'
+    const _hr=(function(){ if(tipo!=='prox8'&&tipo!=='riesgo') return ''; const hh=horasRest(r); if(hh===null||hh===undefined) return ''; const m=Math.round(hh*60); return '<div style="font-size:10.5px;color:var(--text2);margin-top:3px;font-weight:600">Salida en '+Math.floor(m/60)+'h '+String(Math.abs(m%60)).padStart(2,'0')+'m</div>'; })();
+    const extra = (tipo==='prox8'||tipo==='riesgo') ? _hr : tipo==='turno'
       ? `<div style="font-size:10.5px;color:var(--amber);margin-top:3px;font-weight:600">${_tl[r.turnoAntes]||('Turno '+r.turnoAntes)} → ${_tl[r.turnoAhora]||('Turno '+r.turnoAhora)} · ${r.ts}</div>`
       : tipo==='desplazado'
       ? `<div style="font-size:10px;color:#C4B5FD;margin-top:3px">Posición ${r.newPos} (antes: ${r.oldPos}) · ${r.ts}</div>`
@@ -3310,6 +3414,10 @@ function alerts(){
   if(riesgo.length){
     html+=`<div style="font-size:10px;font-weight:600;color:var(--amber);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px;margin-top:${fuera.length?'12':'4'}px">⚠ Riesgo — menos de 2 horas (${riesgo.length})</div>`;
     html+=riesgo.map(r=>card(r,'riesgo')).join('');
+  }
+  if(prox8.length){
+    html+=`<div style="font-size:10px;font-weight:600;color:var(--cyan);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px;margin-top:${(fuera.length||riesgo.length)?'12':'4'}px">🕗 Menos de 8 horas para salir (${prox8.length})</div>`;
+    html+=prox8.map(r=>card(r,'prox8')).join('');
   }
   if(cambioTurno.length){
     html+=`<div style="font-size:10px;font-weight:600;color:var(--amber);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px;margin-top:${(fuera.length||riesgo.length)?'12':'4'}px">🔁 Cambiaron de turno (${cambioTurno.length})</div>`;
@@ -6750,7 +6858,7 @@ function togglePrio(idx){
     r.prio=false; r.prioNum=0;
     const emb=r.emb;
     if(!S.userEdits[emb]) S.userEdits[emb]={};
-    S.userEdits[emb].prio=false; S.userEdits[emb].prioNum=0;
+    S.userEdits[emb].prio=false; S.userEdits[emb].prioNum=0; S.userEdits[emb].prioTs=Date.now();
     lockLocalEdit(emb,'prio'); lockLocalEdit(emb,'prioNum');
     // Re-numerar restantes para que no queden huecos
     S.rows.filter(function(x){return x.prio;})
@@ -6771,7 +6879,7 @@ function togglePrio(idx){
     r.prio=true; r.prioNum=num;
     const emb=r.emb;
     if(!S.userEdits[emb]) S.userEdits[emb]={};
-    S.userEdits[emb].prio=true; S.userEdits[emb].prioNum=num;
+    S.userEdits[emb].prio=true; S.userEdits[emb].prioNum=num; S.userEdits[emb].prioTs=Date.now();
     lockLocalEdit(emb,'prio'); lockLocalEdit(emb,'prioNum');
   }
   renderResumen();
@@ -8266,6 +8374,7 @@ function toggleTema(){
   applyTema(t);
 }
 applyTema(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');
+(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v17dic-1400'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
 </script>
 </body>
 </html>
