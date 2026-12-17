@@ -2751,7 +2751,18 @@ function initResizableCols(){
   });
 }
 
+function healStg(){
+  // La PR (Staying) nunca se pierde: se recuerda por embarque aunque llegue una sincronización sin ese campo
+  if(!S.stgMap) S.stgMap={};
+  (S.rows||[]).forEach(function(r){
+    if(!r) return;
+    var v=r.stg===undefined||r.stg===null?'':String(r.stg).trim();
+    if(v){ S.stgMap[r.emb]=v; }
+    else if(S.stgMap[r.emb]){ r.stg=S.stgMap[r.emb]; }
+  });
+}
 function normalizarCargados(){
+  healStg();
   // Un flete con % Carga = 100 siempre es CARGADO (evita que una edición local vieja lo regrese a POR CARGAR)
   var cambio=false;
   (S.rows||[]).forEach(function(r){
@@ -7868,6 +7879,7 @@ function fbSave(){
         }),
         custHistorial: (CUST.historial||[]).slice(-100),
         montaQueue: S.montaQueue||{},
+        stgMap: (function(){ var m={}; (S.rows||[]).forEach(function(r){ if(S.stgMap&&S.stgMap[r.emb]) m[r.emb]=S.stgMap[r.emb]; }); return m; })(),
         ts, device: DEVICE_ID
       };
       // Size check before sending
@@ -7914,6 +7926,7 @@ function fbSave(){
 }
 
 function applyRemoteData(data){
+  if(typeof healStg==='function'){ healStg(); if(data.stgMap){ S.stgMap=S.stgMap||{}; Object.keys(data.stgMap).forEach(function(k){ if(data.stgMap[k]&&!S.stgMap[k]) S.stgMap[k]=data.stgMap[k]; }); } }
 
   // Detect assignment changes from other devices BEFORE overwriting S.rows
   if(data.rows && Array.isArray(data.rows) && S.rows && S.rows.length && data.device && data.device!==DEVICE_ID){
@@ -7984,6 +7997,7 @@ function applyRemoteData(data){
         });
       });
     }
+    if(typeof healStg==='function') healStg();
     console.log('[SYNC] S.rows restore: local='+_localRows+' incoming='+_incomingRows+' sameDevice='+_sameDevice+' restored='+(_shouldRestore||_incomingRows===_localRows));
   } else if(data.rows && _msSinceBuild <= 8000){
     console.log('[SYNC] S.rows SKIPPED — build ran '+Math.round(_msSinceBuild/1000)+'s ago, keeping local rows='+S.rows.length);
