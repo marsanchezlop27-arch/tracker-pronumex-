@@ -1807,7 +1807,7 @@ function patchDetPtr(){
         }
       }
       r.tr = fc(D,['T. Restos','T.Restos'])||r.tr;
-      r.ar = fc(D,['A. Restos','A.Restos'])||r.ar;
+      r.ar = fc(D,['A. Restos','A.Restos'])||''; r._arDerivado=false;
       r.tra = fc(D,['Unidad','No. Unidad','No Unidad','Placa','Tracto','Transportista'])||r.tra;
       r.con = getCortina(D)||r.con; // convert DI-N → 'Rampa N'
       r.contenedor = fc(D,['# Contenedor','Contenedor'])||r.contenedor;
@@ -2738,6 +2738,16 @@ function normalizarCargados(){
     if(!r) return;
     var tr=parseFloat(r.tr)||0, res=parseFloat(r.res)||0;
     if(res>0 && tr!==res){ r.tr=String(r.res); r._trDePTR=true; }
+    if(res>0){
+      // Armado = A. Restos del Detalle. Si el Detalle no lo trae, se calcula con el % de avance de Restos.
+      // Si el avance de Restos es 100%, no queda picking pendiente.
+      var pr=(r.pr===null||r.pr===undefined||r.pr==='')?null:parseFloat(r.pr);
+      var arReal=r._arDerivado?0:(parseFloat(r.ar)||0);
+      if(pr!==null && !isNaN(pr) && pr>=100){ r.ar=String(res); r._arDerivado=true; }
+      else if(arReal>0){ r._arDerivado=false; }
+      else if(pr!==null && !isNaN(pr) && pr>0){ r.ar=String(Math.round(res*pr/100)); r._arDerivado=true; }
+      else if(r._arDerivado){ r.ar=''; r._arDerivado=false; }
+    }
   });
   if(cambio && fbIsAdmin && typeof fbSave==='function'){ try{ fbSave(); }catch(e){} }
 }
@@ -2885,9 +2895,9 @@ function render(){
         return `<input class="edt" type="text" value="" placeholder="— cortina —" onchange="upd(${idx},'con',this.value);render()" style="min-width:65px">`;
       })()}</td>
       <td class="m" style="text-align:right;font-size:11px">${r.pal||'—'}</td>
-      <td>${bar(r.pt)}</td>
-      <td>${bar(r.pr)}</td>
-      <td title="${r.estop==='CARGADO'?'Flete marcado como CARGADO':'% Carga del Detalle'}">${bar(r.estop==='CARGADO'?100:r.pc)}</td>
+      <td>${bar(r.pt==null||r.pt===''?0:r.pt)}</td>
+      <td>${bar(r.pr==null||r.pr===''?0:r.pr)}</td>
+      <td title="${r.estop==='CARGADO'?'Flete marcado como CARGADO':'% Carga del Detalle'}">${bar(r.estop==='CARGADO'?100:(r.pc==null||r.pc===''?0:r.pc))}</td>
       <td>${restHtml}</td>
       <td>${(()=>{
         const esHistorico = r._semNuevo && r._prevPrecarga;
