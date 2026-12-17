@@ -7,6 +7,7 @@
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Tracker de Embarques — MACRO TOLUCA</title>
+<script>try{var _t=localStorage.getItem("trx_theme");if(_t==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <script type="module">
 // ─── FIREBASE SDK ─────────────────────────────────────────────────────────────
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -487,6 +488,79 @@ tr.pos-desplazado td:first-child{border-left-color:var(--purple)!important}
   .dv-reg-grid{grid-template-columns:1fr!important}
   #fEstopBtn,#fRsEstopBtn{min-width:unset;font-size:10px;padding:3px 6px}
 }
+
+/* ═══ MEJORAS: selección de flete + burbuja contenedor ═══ */
+tr.row-sel td{background:rgba(56,189,248,.22)!important}
+tr.row-sel td:first-child{box-shadow:inset 4px 0 0 #38BDF8}
+tr.row-sel{outline:1px solid rgba(56,189,248,.75);outline-offset:-1px}
+#tk-table tbody tr{cursor:default}
+.cnt-bubble{position:relative;display:block;margin-top:5px;max-width:150px;width:max-content;background:#0EA5E9;color:#fff;font-family:'IBM Plex Mono',monospace;
+  font-size:9.5px;font-weight:700;line-height:1.25;padding:2px 8px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  box-shadow:0 2px 8px rgba(14,165,233,.45)}
+.cnt-bubble::before{content:'';position:absolute;top:-4px;left:10px;border:4px solid transparent;border-top:0;border-bottom-color:#0EA5E9}
+.cnt-bubble.empty{background:#64748B;box-shadow:none}
+.cnt-bubble.com{background:#F59E0B;color:#1c1917;white-space:normal;max-width:260px;font-family:inherit;font-weight:600}
+.cnt-bubble.com::before{border-bottom-color:#F59E0B}
+.com-mark{display:inline-block;margin-left:5px;font-size:13px;cursor:help;vertical-align:middle}
+.cnt-bubble.empty::before{border-bottom-color:#64748B}
+
+/* ═══ MEJORAS: tracker maestro más compacto ═══ */
+#tk-table td{padding:3px 5px!important}
+#tk-table thead tr:last-child th{padding:5px 5px!important;font-size:9px}
+#tk-table td:nth-child(3){max-width:130px!important}
+#tk-table .pb{min-width:46px;gap:3px}
+#tk-table .pn{min-width:22px;font-size:9px}
+#tk-table .edt{min-width:54px}
+#tk-table .edt-sel{min-width:66px;height:22px;font-size:10px}
+#tk-table td.tk-cust .edt-sel{width:64px!important;height:19px!important}
+#tk-table td:last-child select{height:22px!important;min-width:96px!important}
+
+/* ═══ TEMA BLANCO ═══ */
+html[data-theme="light"]{
+  --navy:#EEF2F7;--navy2:#E2E8F0;--card:#FFFFFF;
+  --text:#0F172A;--text2:#334155;--text3:#64748B;
+  --border:rgba(15,23,42,.10);--border2:rgba(15,23,42,.18);
+  --surface:rgba(15,23,42,.04);--surface2:rgba(15,23,42,.07);
+  --brand-dark:#6B7400;--brand-bg:rgba(208,223,0,.28);
+  --cyan:#0E7490;--green:#059669;--amber:#B45309;--red:#DC2626;--purple:#6D28D9;--blue:#1A56DB;
+  color-scheme:light;
+}
+html[data-theme="light"] body::before{background-image:linear-gradient(rgba(26,86,219,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(26,86,219,0.05) 1px,transparent 1px)}
+html[data-theme="light"] .topbar{background:rgba(255,255,255,.97)}
+html[data-theme="light"] .logo{color:var(--brand-dark)}
+html[data-theme="light"] thead tr:first-child th{background:#E2E8F0}
+html[data-theme="light"] [style*="#0F2544" i],html[data-theme="light"] [style*="#081628" i]{background:#E2E8F0!important}
+html[data-theme="light"] tbody tr:hover td{background:rgba(15,23,42,.04)}
+html[data-theme="light"] .pt{background:rgba(15,23,42,.10)}
+html[data-theme="light"] .bx{background:rgba(15,23,42,.06)}
+html[data-theme="light"] .btn:hover{background:rgba(15,23,42,.08)}
+html[data-theme="light"] .btn.primary,html[data-theme="light"] .btn.ok{color:#fff}
+html[data-theme="light"] .btn.primary{color:#1a1a00}
+html[data-theme="light"] tr.row-sel td{background:rgba(14,165,233,.20)!important}
+/* textos claros pensados para fondo oscuro → versión oscura legible */
+html[data-theme="light"] .br,html[data-theme="light"] .est-pc,html[data-theme="light"] .cdown.risk,html[data-theme="light"] .cdown.overdue,html[data-theme="light"] .berr{color:#B91C1C}
+html[data-theme="light"] .bg,html[data-theme="light"] .est-ca,html[data-theme="light"] .cdown.ok,html[data-theme="light"] .bok,html[data-theme="light"] .rest-ok{color:#047857}
+html[data-theme="light"] .ba,html[data-theme="light"] .est-ep,html[data-theme="light"] .cdown.warn,html[data-theme="light"] .bw,html[data-theme="light"] .ac,html[data-theme="light"] .tag-hist,html[data-theme="light"] .rest-pen{color:#B45309}
+html[data-theme="light"] .bb{color:#1D4ED8}
+html[data-theme="light"] .bc,html[data-theme="light"] .est-pv,html[data-theme="light"] .est-vf,html[data-theme="light"] .bi{color:#0E7490}
+html[data-theme="light"] .bp,html[data-theme="light"] .est-pe{color:#6D28D9}
+html[data-theme="light"] .est-cx{color:#475569}
+html[data-theme="light"] [style*="color:#67E8F9" i],html[data-theme="light"] [style*="color: #67E8F9" i]{color:#0E7490!important}
+html[data-theme="light"] [style*="color:#FCD34D" i],html[data-theme="light"] [style*="color: #FCD34D" i]{color:#B45309!important}
+html[data-theme="light"] [style*="color:#FCA5A5" i],html[data-theme="light"] [style*="color: #FCA5A5" i]{color:#B91C1C!important}
+html[data-theme="light"] [style*="color:#6EE7B7" i],html[data-theme="light"] [style*="color: #6EE7B7" i]{color:#047857!important}
+html[data-theme="light"] [style*="color:#C4B5FD" i],html[data-theme="light"] [style*="color: #C4B5FD" i]{color:#6D28D9!important}
+html[data-theme="light"] [style*="color:#93C5FD" i]{color:#1D4ED8!important}
+html[data-theme="light"] [style*="color:#FACC15" i],html[data-theme="light"] [style*="color: #FACC15" i]{color:#A16207!important}
+html[data-theme="light"] [style*="color:#CBD5E1" i]{color:#475569!important}
+html[data-theme="light"] [style*="color:#E2E8F0" i]{color:#0F172A!important}
+html[data-theme="light"] [style*="color:#D0DF00" i]{color:#6B7400!important}
+html[data-theme="light"] [style*="color:#94A3B8" i]{color:#475569!important}
+html[data-theme="light"] .cnt-bubble{color:#fff}
+#btnTema{padding:4px 8px;font-size:13px;line-height:1}
+.topbar .btn{padding:5px 9px;font-size:11.5px}
+.topbar-title{min-width:0}
+html[data-theme="light"] .btn[style*="var(--brand)"]{color:#6B7400!important;border-color:#8a9400!important}
 </style>
 
 <style id="mobile-fix">
@@ -570,6 +644,7 @@ tr.pos-desplazado td:first-child{border-left-color:var(--purple)!important}
   <span id="topbarSup" style="font-size:11px;color:var(--cyan);font-weight:500;white-space:nowrap"></span>
   <div class="sep"></div>
   <span class="clock" id="clk"></span>
+  <button class="btn" id="btnTema" onclick="toggleTema()" title="Cambiar entre tema oscuro y tema blanco">☀️</button>
   <div id="semanaCounter" style="display:flex;gap:8px;align-items:center;flex-shrink:0;flex-wrap:wrap">
     <span style="font-size:9px;color:var(--text3);white-space:nowrap">Sem.</span>
     <span style="font-size:10px;white-space:nowrap" title="Fletes únicos / cargados"><span style="color:var(--cyan);font-weight:700" id="swFletes">0</span><span style="color:var(--text3);font-size:9px">/</span><span style="color:var(--green);font-weight:700" id="swFletesCarq">0</span><span style="color:var(--text3);font-size:9px"> fletes</span></span>
@@ -813,26 +888,27 @@ tr.pos-desplazado td:first-child{border-left-color:var(--purple)!important}
         <thead>
           <tr>
             <th colspan="5" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px">IDENTIFICACIÓN</th>
-            <th colspan="5" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px">CARGA</th>
+            <th colspan="6" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px">CARGA</th>
             <th colspan="3" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px;color:var(--cyan)">ASIGNACIÓN</th>
             <th colspan="2" style="background:#0F2544;color:var(--text3);font-size:9px;letter-spacing:.1em;border-bottom:none;padding-bottom:3px;color:var(--purple)">VERIFICACIÓN</th>
           </tr>
           <tr>
             <th style="width:30px;text-align:center">#</th>
-            <th data-c="emb" onclick="sort(this)" style="min-width:85px">Embarque</th>
-            <th data-c="nom" onclick="sort(this)" style="min-width:160px">Cliente</th>
-            <th data-c="sem" onclick="sort(this)" style="min-width:130px">Semáforo</th>
-            <th data-c="tra" onclick="sort(this)" style="min-width:90px">Unidad</th>
-            <th class="col-cortina" style="min-width:70px">Cortina</th>
-            <th data-c="pal" onclick="sort(this)" style="min-width:50px">Pal.</th>
-            <th data-c="pt"  onclick="sort(this)" style="min-width:68px">%Tareas</th>
-            <th data-c="pr"  onclick="sort(this)" style="min-width:68px">%Restos</th>
-            <th class="col-picking" style="min-width:70px;color:var(--amber)">Picking</th>
-            <th class="col-precarga" style="min-width:90px;color:var(--cyan)">Precarga</th>
-            <th class="col-monta" style="min-width:120px;color:var(--cyan)">Montacarguista</th>
-            <th class="col-verif" style="min-width:120px;color:var(--purple)">Verificador</th>
-            <th class="col-custom" style="min-width:70px;text-align:center;color:var(--purple)">Custom.</th>
-            <th style="min-width:110px;color:var(--cyan)">Estatus op.</th>
+            <th data-c="emb" onclick="sort(this)" style="min-width:88px">Embarque</th>
+            <th data-c="nom" onclick="sort(this)" style="min-width:120px">Cliente</th>
+            <th data-c="sem" onclick="sort(this)" style="min-width:100px">Semáforo</th>
+            <th data-c="tra" onclick="sort(this)" style="min-width:64px">Unidad</th>
+            <th class="col-cortina" style="min-width:62px">Cortina</th>
+            <th data-c="pal" onclick="sort(this)" style="min-width:36px">Pal.</th>
+            <th data-c="pt"  onclick="sort(this)" style="min-width:56px">%Tareas</th>
+            <th data-c="pr"  onclick="sort(this)" style="min-width:56px">%Restos</th>
+            <th data-c="pc"  onclick="sort(this)" style="min-width:56px">%Carga</th>
+            <th class="col-picking" style="min-width:58px;color:var(--amber)">Picking</th>
+            <th class="col-precarga" style="min-width:74px;color:var(--cyan)">Precarga</th>
+            <th class="col-monta" style="min-width:90px;color:var(--cyan)">Montacarguista</th>
+            <th class="col-verif" style="min-width:90px;color:var(--purple)">Verificador</th>
+            <th class="col-custom" style="min-width:66px;text-align:center;color:var(--purple)">Custom.</th>
+            <th style="min-width:100px;color:var(--cyan)">Estatus op.</th>
           </tr>
         </thead>
         <tbody id="tb"></tbody>
@@ -1189,7 +1265,7 @@ const ALL_PERSONAL = [
   {id:'10117025',nombre:'AGUILERA DIAZ OSWALDO',puesto:'AYUDANTE GENERAL',turno:'2'},
   {id:'10080847',nombre:'MARTINEZ GONZALEZ MARCELO',puesto:'AYUDANTE GENERAL',turno:'2'},
   {id:'10094890',nombre:'RAMIREZ PEREZ CUAUHTEMOC',puesto:'AYUDANTE GENERAL',turno:'2'},
-  {id:'10113327',nombre:'MARTINEZ ANGELES ELEAZAR',puesto:'AYUDANTE GENERAL',turno:'2'},
+  {id:'10113327',nombre:'MARTINEZ ANGELES ELEAZAR',puesto:'VERIFICADOR',turno:'2'},
   {id:'10049966',nombre:'SANCHEZ GONZALEZ ENRIQUE',puesto:'Supervisor de OP',turno:'2'},
   {id:'10012354',nombre:'IVAN AGUILAR HERNANDEZ',puesto:'Supervisor de OP',turno:'3'},
   {id:'10012385',nombre:'COLIN PARRA LUIS FERNANDO',puesto:'Montacarguista',turno:'3'},
@@ -2040,6 +2116,7 @@ function applyNew(){
       if(newPt!==null) ex.pt=newPt;
       if(newPr!==null) ex.pr=newPr;
       if(newPc!==null) ex.pc=newPc;
+      { const _newCnt=fc(D,['# Contenedor','Contenedor']); if(_newCnt) ex.contenedor=_newCnt; }
       const newTr=fc(D,['T. Restos','T.Restos','t restos']);
       const newAr=fc(D,['A. Restos','A.Restos','a restos']);
       const newCon=getCortina(D);// convert DI-N → 'Rampa N'
@@ -2598,7 +2675,7 @@ function render(){
     // Semaforo color stripe on left border per priority
     const leftClr = r.prio?'#FACC15' : pri===1?'var(--red)' : pri===2?'var(--amber)' : 'var(--border)';
 
-    return `<tr class="${rc}" style="border-left:3px solid ${leftClr}">
+    return `<tr class="${rc}" data-emb="${es(r.emb)}" style="border-left:3px solid ${leftClr}">
       <td style="text-align:center;padding:3px 5px"><span class="pos-num${isDesplazado?'" style="color:var(--purple)':''}">${posNum}</span></td>
       <td class="m" style="font-weight:700;font-size:10px;padding:3px 4px;color:${r.prio?'#FACC15':'var(--text)'}">
         ${es(r.emb)}
@@ -2622,6 +2699,7 @@ function render(){
       <td class="m" style="text-align:right;font-size:11px">${r.pal||'—'}</td>
       <td>${bar(r.pt)}</td>
       <td>${bar(r.pr)}</td>
+      <td title="${r.estop==='CARGADO'?'Flete marcado como CARGADO':'% Carga del Detalle'}">${bar(r.estop==='CARGADO'?100:r.pc)}</td>
       <td>${restHtml}</td>
       <td>${(()=>{
         const esHistorico = r._semNuevo && r._prevPrecarga;
@@ -2661,8 +2739,8 @@ function render(){
             oninput="acFilter(this,VERIFICADORES,${idx},'verif')" onblur="setTimeout(()=>{const d=document.getElementById('ac-drop-v-${idx}');if(d)d.remove()},200)">
         </div>`;
       })()}</td>
-      <td style="text-align:center">
-        <label style="display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;margin-bottom:4px">
+      <td class="tk-cust" style="text-align:center">
+        <label style="display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;margin-bottom:1px">
           <input type="checkbox" ${r.custom?'checked':''} onchange="updCustom(${idx},this.checked)" style="width:14px;height:14px;accent-color:var(--green);cursor:pointer">
           <span style="font-size:9.5px;color:${r.custom?'var(--green)':'var(--text3)'}">${r.custom?'✓ Sí':'No'}</span>
         </label>
@@ -2671,7 +2749,7 @@ function render(){
           : `<div style="position:relative"><input class="edt-sel" type="text" placeholder="¿Quién?" style="width:80px;font-size:9.5px;height:22px;padding:2px 5px" oninput="acFilter(this,ALL_PERSONAL,${idx},'customBy')" onblur="setTimeout(()=>{const d=document.getElementById('ac-drop-c-${idx}');if(d)d.remove()},200)"></div>`
         }
       </td>
-      <td style="min-width:110px">
+      <td style="min-width:100px">
         <select class="edt-sel" onchange="upd(${idx},'estop',this.value)"
           style="height:26px;font-size:10px;font-weight:600;border-radius:5px;cursor:pointer;
           ${(()=>{
@@ -2689,6 +2767,7 @@ function render(){
   }).join('');
 
 
+  if(typeof applyRowSelection==='function') applyRowSelection();
   const nn=rows.filter(r=>r.est==='NUEVO').length;
   const nFuera=rows.filter(r=>semPri(r)===1).length;
   const na=rows.filter(r=>r.al&&r.al!=='').length;
@@ -6548,6 +6627,7 @@ function renderResumen(){
   }).join('');
 
   const nPrio=rows.filter(r=>r.prio).length;
+  const nCargadosTotal=S.rows.filter(r=>r.estop==='CARGADO'||r.pc===100).length;
   g('rsTf').innerHTML=`<span>Mostrando <strong>${rows.length}</strong> fletes</span>`+
     (nPrio?`<span style="color:#FACC15">⭐ ${nPrio} marcados como prioridad</span>`:'')+
     `<span style="color:var(--green);cursor:pointer" onclick="toggleMostrarCargados()">✓ ${nCargadosTotal} ya cargados al 100% ${mostrarCargados?'(ocultar)':'(mostrar)'}</span>`;
@@ -7440,7 +7520,7 @@ function fbSave(){
       const _trimRow=function(r){
         return {
           emb:_s(r.emb),nom:_s(r.nom),sem:_s(r.sem),ci:_s(r.ci),
-          con:_s(r.con),pal:_s(r.pal),tra:_s(r.tra),com:_s(r.com),
+          contenedor:_s(r.contenedor),con:_s(r.con),pal:_s(r.pal),tra:_s(r.tra),com:_s(r.com),
           pt:_n(r.pt),pr:_n(r.pr),pc:_n(r.pc),
           tr:_s(r.tr),ar:_s(r.ar),
           estop:_s(r.estop),prio:_b(r.prio),prioNum:_n(r.prioNum),
@@ -7995,6 +8075,88 @@ function vacGuardarCubre(idx){
   vacSave(); vacRender();
   document.getElementById('vacEditFO')?.remove();
 }
+</script>
+
+<script>
+// ─── Selección de flete (solo visual, local, no se guarda ni se sincroniza) ───
+var _selEmb = '';
+function _rowByEmb(emb){
+  var rows=(typeof S!=='undefined'&&S.rows)?S.rows:[];
+  return rows.find(function(r){ return String(r.emb)===emb; });
+}
+function _contFor(row,emb){
+  var v=row&&row.contenedor?String(row.contenedor).trim():'';
+  if(v) return v;
+  try{   // respaldo: leer directo del Detalle cargado en este equipo
+    var D=(typeof S!=='undefined'&&S.detMap&&S.detMap[emb])||(typeof S!=='undefined'&&S.comMap&&S.comMap[emb])||null;
+    if(D){
+      var keys=Object.keys(D);
+      for(var i=0;i<keys.length;i++){
+        var k=keys[i].toLowerCase().replace(/[\s#.:_]/g,'');
+        if((k==='contenedor'||k==='nocontenedor'||k==='numcontenedor'||k==='ncontenedor'||k==='contenedorid')&&D[keys[i]]!==''&&D[keys[i]]!=null) return String(D[keys[i]]).trim();
+      }
+    }
+  }catch(e){}
+  return '';
+}
+function applyRowSelection(){
+  var tb=document.getElementById('tb'); if(!tb) return;
+  tb.querySelectorAll('tr.row-sel').forEach(function(tr){ tr.classList.remove('row-sel'); });
+  tb.querySelectorAll('.cnt-bubble,.com-mark').forEach(function(b){ b.remove(); });
+  // marca 💬 en todo flete con comentario (el texto completo sale al pasar el cursor)
+  tb.querySelectorAll('tr[data-emb]').forEach(function(tr){
+    var row=_rowByEmb(tr.getAttribute('data-emb'));
+    var com=row&&row.com?String(row.com).trim():'';
+    if(com&&tr.children[1]){
+      var m=document.createElement('span'); m.className='com-mark'; m.textContent='💬'; m.title=com;
+      tr.children[1].appendChild(m);
+    }
+  });
+  if(!_selEmb) return;
+  var tr=Array.prototype.find.call(tb.querySelectorAll('tr[data-emb]'),function(t){ return t.getAttribute('data-emb')===_selEmb; });
+  if(!tr) return;                       // el flete está filtrado: se conserva la selección
+  tr.classList.add('row-sel');
+  var row=_rowByEmb(_selEmb);
+  var cnt=_contFor(row,_selEmb);
+  var b=document.createElement('div');
+  b.className='cnt-bubble'+(cnt?'':' empty');
+  b.textContent='📦 '+(cnt||'Sin contenedor');
+  b.title='# Contenedor (del Detalle)';
+  if(tr.children[1]) tr.children[1].appendChild(b);
+  var com=row&&row.com?String(row.com).trim():'';
+  if(com&&tr.children[1]){
+    var b2=document.createElement('div');
+    b2.className='cnt-bubble com';
+    b2.textContent='💬 '+com;
+    b2.title='Comentario del flete';
+    tr.children[1].appendChild(b2);
+  }
+}
+document.addEventListener('click',function(e){
+  var tr=e.target.closest&&e.target.closest('#tb tr[data-emb]');
+  if(!tr) return;
+  if(e.target.closest('input,select,button,label,a,textarea,[id^="ac-drop"]')) return;
+  var emb=tr.getAttribute('data-emb');
+  _selEmb=(_selEmb===emb)?'':emb;
+  applyRowSelection();
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape' && _selEmb && !/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName||'')){ _selEmb=''; applyRowSelection(); }
+});
+
+// ─── Tema oscuro / blanco (se recuerda por dispositivo) ───
+function applyTema(t){
+  if(t==='light') document.documentElement.setAttribute('data-theme','light');
+  else document.documentElement.removeAttribute('data-theme');
+  var b=document.getElementById('btnTema');
+  if(b) b.textContent=(t==='light')?'🌙':'☀️'; b.title=(t==='light')?'Cambiar a tema oscuro':'Cambiar a tema blanco';
+}
+function toggleTema(){
+  var t=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';
+  try{ localStorage.setItem('trx_theme',t); }catch(e){}
+  applyTema(t);
+}
+applyTema(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');
 </script>
 </body>
 </html>
