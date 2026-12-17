@@ -1797,9 +1797,9 @@ function patchDetPtr(){
   S.rows.forEach(r=>{
     const D = detMap[r.emb] || comMap[r.emb] || {};
     if(Object.keys(D).length){
-      const pc = pct(fc(D,['% Carga','%Carga','carga']));
-      r.pt = pct(fc(D,['% Tareas','%Tareas','tareas']));
-      r.pr = pct(fc(D,['% Restos','%Restos','restos']));
+      const pc = pctCol(D,'carga');
+      r.pt = pctCol(D,'tareas');
+      r.pr = pctCol(D,'restos');
       r.pc = pc;
       if(pc !== null && pc >= 100){
         if(r.estop !== 'CARGADO'){
@@ -1813,7 +1813,7 @@ function patchDetPtr(){
       r.tra = fc(D,['Unidad','No. Unidad','No Unidad','Placa','Tracto','Transportista'])||r.tra;
       r.con = getCortina(D)||r.con; // convert DI-N → 'Rampa N'
       r.contenedor = fc(D,['# Contenedor','Contenedor'])||r.contenedor;
-      r.stg = String(fc(D,['Staying','Stayin','Staging'])||'').trim()||r.stg||'';
+      r.stg = (fcStg(D).v||r.stg||'');
     }
     const P = ptrMap[r.emb] || (r._wmsEmb&&ptrMap[r._wmsEmb]) || {};
     if(Object.keys(P).length){
@@ -1924,6 +1924,9 @@ function build(){
   });
   const resMap=ptrBuildResMap(ptrRows);
   S._ptrDiag=ptrDiag(ptrRows,resMap);
+  S._detDiag=(function(){ if(!detRows.length) return ''; const h=Object.keys(detRows[0]); const sh=h.find(x=>/stay|stag/.test(_hn(x)));
+    const con=detRows.filter(r=>fcStg(r).v).length;
+    return ' · Detalle: '+(sh?('Staying="'+sh+'" ('+con+' con PR)'):('NO encontré columna Staying. Columnas: '+h.slice(0,14).join(' | ')))+'.'; })();
 
   // Debug samples
   const semSample=semRows.slice(0,6).map(r=>nk(fc(r,['embarque','No. De Embarque','Embarque'])));
@@ -1952,7 +1955,7 @@ function build(){
     // Semaforo defines the list — keep ALL fletes regardless of Detalle
     // D may be empty (flete not in Detalle) — still push with defaults
 
-    const pcVal = pct(fc(D,['% Carga','%Carga','carga']));
+    const pcVal = pctCol(D,'carga');
     // pc=100: keep visible, mark CARGADO automatically
 
     S.rows.push({
@@ -1995,15 +1998,15 @@ function build(){
       pal: fc(P,['Pallets','pallets','Pallet','Tarimas','Total Pallets']) || '',
       res: (resMap[ptrKey]!==undefined?String(resMap[ptrKey]):(resMap[k]!==undefined?String(resMap[k]):(fc(P,['Restos','restos'])||''))),
       // From DETALLE (enrichment — optional)
-      pt:  pct(fc(D,['% Tareas','%Tareas','Tareas','TAREAS','tareas'])),
-      pr:  pct(fc(D,['% Restos','%Restos','Restos','RESTOS','restos'])),
-      pc:  pct(fc(D,['% Carga','%Carga','Carga','CARGA','carga'])),
+      pt:  pctCol(D,'tareas'),
+      pr:  pctCol(D,'restos'),
+      pc:  pctCol(D,'carga'),
       tr:  fc(D,['T. Restos','T.Restos','t restos','T.RESTOS','TOTAL RESTOS'])    || '',
       ar:  fc(D,['A. Restos','A.Restos','a restos'])    || '',
       tf:  fc(D,['T. Faltantes','T.Faltantes','faltantes']) || '',
       con: getCortina(D), // from DETALLE 'Cortina' col, must be DI-N
       contenedor: fc(D,['# Contenedor','contenedor','Contenedor']) || '', // Container ID for grouping
-      stg: String(fc(D,['Staying','Stayin','Staging'])||'').trim(), // PR asignada (Detalle)
+      stg: fcStg(D).v, // PR asignada (Detalle)
       com: fc(D,['Comentarios:','Comentarios','comentarios','comentario']) || '',
       tu:  'PRIMERO',
       al:  '',
@@ -2122,7 +2125,7 @@ function build(){
   document.getElementById('btnMontaBoard')?.classList.remove('hidden');
   g('stp1').classList.remove('active'); g('stp1').classList.add('done');
   g('stp2').classList.add('active');
-  document.getElementById('st').textContent=S.rows.length+' fletes del semáforo activos.'+(S._ptrDiag||'');
+  document.getElementById('st').textContent=S.rows.length+' fletes del semáforo activos.'+(S._ptrDiag||'')+(S._detDiag||'');
   // Sync customBy into CUST.historial
   if(typeof _custSyncFromRows==='function') _custSyncFromRows();
   // Capture base ar values at turno start (first build only, after patchDetPtr)
@@ -2268,9 +2271,9 @@ function applyNew(){
     const ptrKey=wmsEmb||ex.emb;
     const P=S.ptrMap?.[ptrKey]||S.ptrMap?.[ex.emb]||{};
     if(Object.keys(D).length){
-      const newPt=pct(fc(D,['% Tareas','%Tareas','tareas']));
-      const newPr=pct(fc(D,['% Restos','%Restos']));
-      const newPc=pct(fc(D,['% Carga','%Carga','carga']));
+      const newPt=pctCol(D,'tareas');
+      const newPr=pctCol(D,'restos');
+      const newPc=pctCol(D,'carga');
       if(newPt!==null) ex.pt=newPt;
       if(newPr!==null) ex.pr=newPr;
       if(newPc!==null) ex.pc=newPc;
@@ -2318,7 +2321,7 @@ function applyNew(){
     const wmsEmb=!S.detMap?.[k]&&S.comMap?.[k]?nk(fc(S.comMap[k],['No. Embarque','embarque'])):'';
     const ptrKey=wmsEmb||k;
     const P=S.ptrMap?.[ptrKey]||S.ptrMap?.[k]||{};
-    const pcVal=pct(fc(D,['% Carga','%Carga','carga']));
+    const pcVal=pctCol(D,'carga');
     // Keep all new semaforo fletes — semaforo defines the list
     const saved=S.userEdits[k]||{};
     S.rows.push({
@@ -2328,8 +2331,8 @@ function applyNew(){
       ci:fc(r,['FECHA Y HORA CITA','fecha cita','cita'])||'',
       pal:fc(P,['Pallets','pallets'])||'',
       res:fc(P,['Restos','restos'])||'',
-      pt:pct(fc(D,['% Tareas','%Tareas','tareas'])),
-      pr:pct(fc(D,['% Restos','%Restos'])),
+      pt:pctCol(D,'tareas'),
+      pr:pctCol(D,'restos'),
       pc:pcVal,
       tr:fc(D,['T. Restos','T.Restos','t restos'])||'',
       ar:fc(D,['A. Restos','A.Restos','a restos'])||'',
@@ -2351,7 +2354,7 @@ function applyNew(){
     if(!newMap[ex.emb] && ex.est!=='NUEVO') return false; // not in new semaforo
     // 100% carga: keep visible, set CARGADO (handled in patchDetPtr)
     const D=S.detMap?.[ex.emb]||S.comMap?.[ex.emb]||{};
-    const pc=pct(fc(D,['% Carga','%Carga','carga']));
+    const pc=pctCol(D,'carga');
     if(pc!==null && pc>=100){
       if(ex.estop!=='CARGADO'){
         ex.estop='CARGADO';
@@ -2395,6 +2398,29 @@ function showRes(t,h){
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 function g(id){ return document.getElementById(id); }
+
+// Columna de porcentaje ESTRICTA: solo encabezados "% Carga" / "Carga %" / "Carga" exacto (nunca "T. Restos", "Fecha Carga", etc.)
+function _hn(h){ return String(h).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/_\d+$/,'').replace(/\s+/g,' ').trim(); }
+function fcPct(obj,word){
+  const ks=Object.keys(obj); let best=null;
+  for(const k of ks){
+    const n=_hn(k), v=obj[k];
+    if(v===''||v===null||v===undefined) continue;
+    const bare=n.replace(/[%.]/g,'').replace(/\s+/g,' ').trim();
+    const isPctHdr = n.includes('%') && bare.split(' ').includes(word);
+    const isExact = bare===word || bare==='porcentaje '+word || bare==='avance '+word;
+    if(isPctHdr||isExact){ if(!best||(isPctHdr&&!best.p)) best={v:v,p:isPctHdr}; if(isPctHdr) break; }
+  }
+  return best?best.v:'';
+}
+function pctCol(obj,word){ return pct(fcPct(obj,word)); }
+// Staying (PR asignada) del Detalle: acepta variantes del encabezado
+function fcStg(obj){
+  const ks=Object.keys(obj);
+  const k=ks.find(x=>_hn(x)==='staying')||ks.find(x=>/stay|stag/.test(_hn(x)));
+  if(!k) return {v:'',h:''};
+  const v=obj[k]; return {v:(v===null||v===undefined)?'':String(v).trim(), h:k};
+}
 function pct(v){
   if(v===''||v===null||v===undefined) return null;
   const n=parseFloat(v);
@@ -2737,6 +2763,19 @@ function normalizarCargados(){
       cambio=true;
     }
   });
+  // Corrección: CARGADO guardado por error (Detalle dice % Carga < 100) y que nadie marcó a mano → regresa a PENDIENTE
+  (S.rows||[]).forEach(function(r){
+    if(!r || r.estop!=='CARGADO') return;
+    if(r.pc===null||r.pc===undefined||r.pc==='') return;
+    if(Number(r.pc)>=100) return;
+    var ue=S.userEdits&&S.userEdits[r.emb];
+    if(ue&&ue.estopManual) return;
+    r.estop='PENDIENTE';
+    if(!S.userEdits) S.userEdits={};
+    if(!S.userEdits[r.emb]) S.userEdits[r.emb]={};
+    S.userEdits[r.emb].estop='PENDIENTE';
+    cambio=true;
+  });
   // Restos: SIEMPRE se toman de la columna Restos del PTR (res). Solo si el PTR no trae Restos se usa T. Restos del Detalle.
   (S.rows||[]).forEach(function(r){
     if(!r) return;
@@ -3010,6 +3049,7 @@ function upd(idx,field,val){
   const emb=S.rows[idx].emb;
   if(!S.userEdits[emb]) S.userEdits[emb]={};
   S.userEdits[emb][field]=val;
+  if(field==='estop'){ if(val==='CARGADO') S.userEdits[emb].estopManual=true; else delete S.userEdits[emb].estopManual; }
   lockLocalEdit(emb, field);
   // Si el flete quedó CARGADO, revisar si su montacarguista tiene cola para avanzar
   if(field==='estop' && val==='CARGADO' && typeof checkMontaQueueAdvance==='function'){
