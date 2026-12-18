@@ -5184,6 +5184,7 @@ DV.tomb={}; DV.moved={}; DV.histClearTs=0;
 function dvNewId(){ return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function dvFp(r){ return (r.monta||'')+'|'+(r.cortina||'')+'|'+(r.hora||'')+'|'+(r.origen||''); }
 function dvKey(r){ return r._id || ('L'+dvFp(r)+'|'+(r._ts||0)); }
+function dvHasData(r){ return !!(r&&(r.monta||r.cortina||r.origen)); }
 function dvEnsureIds(){
   (DV.registros||[]).forEach(function(r){ if(!r._id) r._id=dvNewId(); if(!r._c) r._c=Date.now(); });
   if(!DV._sig) DV._sig={};
@@ -5205,19 +5206,31 @@ function dvMergeMeta(data){
   if(data.dvClearTs && data.dvClearTs>(DV.histClearTs||0)) DV.histClearTs=data.dvClearTs;
   dvSaveMeta();
 }
+function dvDedupe(list){
+  var seen={}, out=[];
+  list.forEach(function(r){
+    if(!dvHasData(r)){ out.push(r); return; }
+    var f=dvFp(r), i=seen[f];
+    if(i===undefined){ seen[f]=out.length; out.push(r); }
+    else { var a=out[i]; if(((r.incidencias||[]).length>(a.incidencias||[]).length)||((r._mod||0)>(a._mod||0)&&(r.incidencias||[]).length>=(a.incidencias||[]).length)) out[i]=r; }
+  });
+  return out;
+}
 function dvMergeLive(remote){
   dvEnsureIds();
   var map={}, order=[];
   (DV.registros||[]).forEach(function(r){ var k=dvKey(r); if(!map[k]){ map[k]=r; order.push(k); } });
+  var fps={}; (DV.registros||[]).forEach(function(r){ if(dvHasData(r)) fps[dvFp(r)]=1; });
   (remote||[]).forEach(function(r){
     var k=dvKey(r);
     if(DV.tomb[k]||DV.moved[k]) return;
+    if(!r._id){ var f=dvFp(r); if(DV.moved['F'+f]||(dvHasData(r)&&fps[f])) return; }
     if(!map[k]){ map[k]=r; order.push(k); }
     else if((r._mod||0)>(map[k]._mod||0)){ map[k]=r; }
   });
   var out=order.filter(function(k){ return !(DV.tomb[k]||DV.moved[k]); }).map(function(k){ return map[k]; });
   out.sort(function(a,b){ return (b._c||0)-(a._c||0); });
-  return out;
+  return dvDedupe(out);
 }
 function dvMergeHist(remote){
   var byKey={}, keys=[];
@@ -5229,7 +5242,7 @@ function dvMergeHist(remote){
       var k=dvKey(r);
       if(DV.tomb[k]) return;
       if(DV.histClearTs && (r._ts||0)<=DV.histClearTs) return;
-      var i=dst.registros.findIndex(function(x){ return dvKey(x)===k; });
+      var i=dst.registros.findIndex(function(x){ return dvKey(x)===k || (dvHasData(x)&&dvHasData(r)&&dvFp(x)===dvFp(r)); });
       if(i<0) dst.registros.push(r);
       else if((r._ts||0)>(dst.registros[i]._ts||0)) dst.registros[i]=r;
     });
@@ -5241,6 +5254,13 @@ function dvMergeHist(remote){
 
 // ── Solo las descargas de HOY viven en "Descargas de turno"; lo anterior va al Historial ──
 function dvShiftKey(d){ d=d||new Date(); var x=new Date(d.getTime()); if(x.getHours()<6) x.setDate(x.getDate()-1); return x.toLocaleDateString('es-MX'); }
+function dvHoraMin(h){
+  var m=String(h||'').toLowerCase().replace(/\u00a0|\u202f/g,' ').match(/(\d{1,2}):(\d{2})\s*([ap])?/); if(!m) return null;
+  var hh=+m[1], mm=+m[2];
+  if(m[3]==='p'&&hh<12) hh+=12; if(m[3]==='a'&&hh===12) hh=0;
+  return hh*60+mm;
+}
+function dvTurnoDeMin(t){ return t>=360&&t<840?'1':t>=840&&t<1290?'2':'3'; }
 function dvPurgeLive(){
   var today=dvShiftKey(), cal=new Date().toLocaleDateString('es-MX'), changed=false;
   if(!DV.registros||!DV.registros.length) return false;
@@ -5252,9 +5272,20 @@ function dvPurgeLive(){
   var keep=[];
   DV.registros.forEach(function(r){
     var viejo=(r._dk && r._dk!==today) || oldFps[dvKey(r)] || oldFps['F'+dvFp(r)];
+    // Sin día guardado: si su hora pertenece a OTRO turno distinto al turno activo, es de un turno anterior
+    var hm=r._dk?null:dvHoraMin(r.hora);
+    if(!viejo && hm!==null && DV.turno && dvHasData(r)){
+      var tr=dvTurnoDeMin(hm);
+      if(tr!==DV.turno){
+        var nowD=new Date(), base=new Date(); base.setHours(Math.floor(hm/60),hm%60,0,0);
+        if(base>nowD) base.setDate(base.getDate()-1);
+        viejo=true; r=Object.assign({},r,{_dk:dvShiftKey(base),_tn:tr});
+      }
+    }
     if(!viejo){ keep.push(r); return; }
     changed=true;
     if(r._id) DV.moved[r._id]=Date.now();
+    DV.moved['F'+dvFp(r)]=Date.now();
     var ya=(DV.historial||[]).some(function(b){ return (b.registros||[]).some(function(x){ return dvKey(x)===dvKey(r)||('F'+dvFp(x))===('F'+dvFp(r)); }); });
     if(!ya && (r.monta||r.cortina||r.origen||(r.incidencias||[]).length)){
       var dk=r._dk||today, tn=r._tn||DV.turno||'1';
@@ -5263,6 +5294,7 @@ function dvPurgeLive(){
       e.registros.push(Object.assign({},r,{_ts:r._ts||r._c||Date.now()}));
     }
   });
+  var dd=dvDedupe(keep); if(dd.length!==keep.length){ changed=true; keep=dd; }
   if(changed){ DV.registros=keep; dvSaveMeta(); }
   return changed;
 }
@@ -8625,7 +8657,7 @@ function toggleTema(){
   applyTema(t);
 }
 applyTema(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');
-(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-1200'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
+(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-1400'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
 </script>
 
 
