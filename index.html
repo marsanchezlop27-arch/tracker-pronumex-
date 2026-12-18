@@ -648,6 +648,7 @@ html[data-theme="light"] .btn[style*="var(--brand)"]{color:#6B7400!important;bor
   <span id="topbarSup" style="font-size:11px;color:var(--cyan);font-weight:500;white-space:nowrap"></span>
   <div class="sep"></div>
   <span class="clock" id="clk"></span>
+  <button class="btn" id="btnManual" onclick="manualAbrir()" style="border-color:var(--cyan);color:var(--cyan)" title="Cómo usar el tracker">📖 Manual de uso</button>
   <button class="btn" id="btnTema" onclick="toggleTema()" title="Cambiar entre tema oscuro y tema blanco">☀️</button>
   <div id="semanaCounter" style="display:flex;gap:8px;align-items:center;flex-shrink:0;flex-wrap:wrap">
     <span style="font-size:9px;color:var(--text3);white-space:nowrap">Sem.</span>
@@ -1501,6 +1502,10 @@ function ticker(){
 
   // Check for 1-hour alert
   if(S.rows.length === 0) return;
+  // No avisar con datos viejos: espera a que llegue la sincronización (máx. 15 s) y solo usa fletes del último semáforo
+  if(!window._remoteSeen && (Date.now()-(window._pageT0||Date.now()))<15000) return;
+  if(typeof pruneInactivos==='function') pruneInactivos();
+  if(S.rows.length === 0) return;
   // Quemándose: menos de 1 hora, o ya vencido y sin cargar
   const riskRows = S.rows.filter(r=>{
     if(_esCargado(r)) return false;
@@ -1514,6 +1519,17 @@ function ticker(){
     if(h===null||h===undefined) return false;
     return h > 1 && h <= 8;
   });
+  // El aviso en pantalla se mantiene al día: si un flete ya se cargó o ya no es vigente, sale del aviso
+  (function(){
+    const bn=g('alertBanner'); if(!bn||!bn.classList.contains('show')||!window._bannerEmbs) return;
+    const rk=riskRows.filter(r=>window._bannerEmbs[r.emb]), p8=prox8Rows.filter(r=>window._bannerEmbs[r.emb]);
+    if(!rk.length&&!p8.length){ bn.classList.remove('show'); return; }
+    const L=a=>a.map(r=>es(r.emb)+' — '+es(String(r.nom||'').substring(0,30))).join('<br>');
+    let h='';
+    if(rk.length) h+=`🔥 ${rk.length} flete${rk.length>1?'s':''} a punto de quemarse (menos de 1 hora o vencido):<br><strong>${L(rk)}</strong>`;
+    if(p8.length) h+=(h?'<br><br>':'')+`🕗 ${p8.length} flete${p8.length>1?'s':''} con menos de 8 horas para salir:<br><strong>${L(p8)}</strong>`;
+    const t=g('alertBannerTxt'); if(t&&t.innerHTML!==h) t.innerHTML=h;
+  })();
   const newRisk = riskRows.filter(r => !alertedEmbs.has(r.emb));
   const new8 = prox8Rows.filter(r => !alerted8Embs.has(r.emb));
   if(newRisk.length > 0 || new8.length > 0){
@@ -1530,10 +1546,13 @@ function ticker(){
         html += (html?'<br><br>':'') + `🕗 ${new8.length} flete${new8.length>1?'s':''} con menos de 8 horas para salir:<br><strong>${new8.map(r=>es(r.emb)+' — '+es(String(r.nom||'').substring(0,30))).join('<br>')}</strong>`;
         _notifSO('MACRO TOLUCA - Menos de 8 horas', new8.map(r=>r.emb).join(', '));
       }
+      window._bannerEmbs=window._bannerEmbs||{};
+      newRisk.concat(new8).forEach(r=>{ window._bannerEmbs[r.emb]=1; });
       showAlertBanner(html);
     }
   }
 }
+window._pageT0=Date.now();
 setInterval(ticker, 1000);
 // Refresca el módulo de Alertas y el globo cada minuto (el tiempo corre aunque nadie cargue archivos)
 setInterval(function(){
@@ -1853,7 +1872,8 @@ function build(){
   S.ptrMap = {}; // reset so fresh PTR data is loaded
 
   // Reset alert tracking so new semaforo fires fresh notifications
-  alertedEmbs.clear(); alerted8Embs.clear();
+  alertedEmbs.clear(); alerted8Embs.clear(); window._bannerEmbs=null;
+  try{ g('alertBanner').classList.remove('show'); }catch(e){}
   dismissedAt = 0;
   const isFirstLoad = S.rows.length === 0;
   if(isFirstLoad){
@@ -2083,6 +2103,9 @@ function build(){
     });
   }
 
+  // Fletes vigentes = los del semáforo recién cargado (las alertas solo consideran estos)
+  S.activeEmbs=S.rows.map(function(r){return r.emb;}); S.activeTs=S._lastBuildTs||Date.now();
+  S.posAlerts=(S.posAlerts||[]).filter(function(p){ return S.activeEmbs.indexOf(p.emb)>=0; });
   // Clear file slots after successful build
   if(S.rows.length){
     ['sem','det','ptr'].forEach(k=>{
@@ -3082,6 +3105,7 @@ function cargarDesdeGuardado(){
           if(parsed.userEdits) S.userEdits = parsed.userEdits;
           if(parsed.sessionTurno) S.sessionTurno = parsed.sessionTurno;
           if(parsed.sessionSup) S.sessionSup = parsed.sessionSup;
+          if(parsed.activeEmbs&&parsed.activeEmbs.length){ S.activeEmbs=parsed.activeEmbs; S.activeTs=parsed.activeTs||0; }
           if(parsed.turnoHistorial && parsed.turnoHistorial.length)
             S.turnoHistorial = parsed.turnoHistorial;
         }
@@ -3375,7 +3399,19 @@ function badge(){
 }
 
 // Returns deduplicated relevant alerts grouped by type
+function pruneInactivos(){
+  // Quita de S.rows / posAlerts los fletes que ya no están en el último semáforo cargado
+  if(!S.activeEmbs || !S.activeEmbs.length) return;
+  var set={}; S.activeEmbs.forEach(function(e){ set[e]=1; });
+  if(!(S.rows||[]).some(function(r){ return set[r.emb]; })) return; // seguridad: sin coincidencias no se borra nada
+  if(S.rows && S.rows.length){
+    var n=S.rows.length; S.rows=S.rows.filter(function(r){ return set[r.emb]; });
+    if(S.rows.length===0) S.rows=[]; 
+  }
+  S.posAlerts=(S.posAlerts||[]).filter(function(p){ return set[p.emb]; });
+}
 function alertsRelevant(){
+  pruneInactivos();
   const now = new Date();
 
   // Fuera de tiempo
@@ -4338,7 +4374,7 @@ function getAllDescargas(){
   const inHist = new Set();
   DV.historial.forEach(b => {
     (b.registros||[]).forEach(r => {
-      if((r.incidencias||[]).length > 0){
+      if((r.incidencias||[]).length > 0 || r.monta || r.cortina || r.origen){
         all.push({...r, fechaTurno:b.fecha||b._dayKey||'', turnoLabel:b.turno||'',
           supNombre:b.supNombre||SUPS[b.sup]||b.sup||'—'});
       }
@@ -4346,7 +4382,7 @@ function getAllDescargas(){
     });
   });
   DV.registros.forEach((r,i) => {
-    if((r.incidencias||[]).length > 0 && !inHist.has(i)){
+    if(((r.incidencias||[]).length > 0 || r.monta || r.cortina || r.origen) && !DV.historial.some(function(b){ return (b.registros||[]).some(function(x){ return dvKey(x)===dvKey(r); }); })){
       all.push({...r, fechaTurno:'Turno activo', turnoLabel:DV.turno||S.sessionTurno||'',
         supNombre:SUPS[DV.sup]||DV.sup||'—'});
     }
@@ -4390,7 +4426,8 @@ function dvEliminarRegistro(d){
   // 2. Remove from DV.historial by _dvIdx or fingerprint or folio
   DV.historial.forEach(b=>{
     b.registros = b.registros.filter(r=>{
-      if(d.dvIdx !== undefined && r._dvIdx === d.dvIdx) return false;
+      if(d._id && r._id===d._id){ DV.tomb[d._id]=Date.now(); return false; }
+      if(!d._id && d.dvIdx !== undefined && r._dvIdx === d.dvIdx) return false;
       if(d.fp && ((r.monta||'')+'|'+(r.cortina||'')+'|'+(r.hora||'')+'|'+(r.origen||'')) === d.fp) return false;
       if(d.folio && (r.incidencias||[]).some(inc=>inc.folio===d.folio)) return false;
       return true;
@@ -5140,6 +5177,68 @@ const DV = {
   }catch(e){}
 })();
 
+
+// ── Descargas: ids estables + fusión entre dispositivos (nada se pierde al sincronizar) ──
+DV.tomb={}; DV.moved={}; DV.histClearTs=0;
+(function(){ try{ var t=JSON.parse(localStorage.getItem('trx_dv_meta')||'{}'); DV.tomb=t.tomb||{}; DV.moved=t.moved||{}; DV.histClearTs=t.clr||0; }catch(e){} })();
+function dvNewId(){ return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function dvFp(r){ return (r.monta||'')+'|'+(r.cortina||'')+'|'+(r.hora||'')+'|'+(r.origen||''); }
+function dvKey(r){ return r._id || ('L'+dvFp(r)+'|'+(r._ts||0)); }
+function dvEnsureIds(){
+  (DV.registros||[]).forEach(function(r){ if(!r._id) r._id=dvNewId(); if(!r._c) r._c=Date.now(); });
+  if(!DV._sig) DV._sig={};
+  (DV.registros||[]).forEach(function(r){
+    var c=Object.assign({},r); delete c._mod; var sg=JSON.stringify(c);
+    if(DV._sig[r._id]!==sg){ DV._sig[r._id]=sg; r._mod=Date.now(); }
+  });
+}
+function dvSaveMeta(){
+  var now=Date.now(), lim=now-14*86400000;
+  ['tomb','moved'].forEach(function(k){ Object.keys(DV[k]).forEach(function(id){ if(DV[k][id]<lim) delete DV[k][id]; }); });
+  try{ localStorage.setItem('trx_dv_meta',JSON.stringify({tomb:DV.tomb,moved:DV.moved,clr:DV.histClearTs||0})); }catch(e){}
+}
+function dvMergeMeta(data){
+  ['dvTomb','dvMoved'].forEach(function(f){
+    var dst=f==='dvTomb'?DV.tomb:DV.moved, src=data[f];
+    if(src&&typeof src==='object') Object.keys(src).forEach(function(id){ if(!dst[id]||dst[id]<src[id]) dst[id]=src[id]; });
+  });
+  if(data.dvClearTs && data.dvClearTs>(DV.histClearTs||0)) DV.histClearTs=data.dvClearTs;
+  dvSaveMeta();
+}
+function dvMergeLive(remote){
+  dvEnsureIds();
+  var map={}, order=[];
+  (DV.registros||[]).forEach(function(r){ var k=dvKey(r); if(!map[k]){ map[k]=r; order.push(k); } });
+  (remote||[]).forEach(function(r){
+    var k=dvKey(r);
+    if(DV.tomb[k]||DV.moved[k]) return;
+    if(!map[k]){ map[k]=r; order.push(k); }
+    else if((r._mod||0)>(map[k]._mod||0)){ map[k]=r; }
+  });
+  var out=order.filter(function(k){ return !(DV.tomb[k]||DV.moved[k]); }).map(function(k){ return map[k]; });
+  out.sort(function(a,b){ return (b._c||0)-(a._c||0); });
+  return out;
+}
+function dvMergeHist(remote){
+  var byKey={}, keys=[];
+  function add(b){
+    var bk=(b._dayKey||b.fecha||'')+'|'+(b.turno||'');
+    if(!byKey[bk]){ byKey[bk]=Object.assign({},b,{registros:[]}); keys.push(bk); }
+    var dst=byKey[bk];
+    (b.registros||[]).forEach(function(r){
+      var k=dvKey(r);
+      if(DV.tomb[k]) return;
+      if(DV.histClearTs && (r._ts||0)<=DV.histClearTs) return;
+      var i=dst.registros.findIndex(function(x){ return dvKey(x)===k; });
+      if(i<0) dst.registros.push(r);
+      else if((r._ts||0)>(dst.registros[i]._ts||0)) dst.registros[i]=r;
+    });
+  }
+  (DV.historial||[]).forEach(add);
+  (remote||[]).forEach(add);
+  return keys.map(function(k){ return byKey[k]; }).filter(function(b){ return b.registros.length>0; });
+}
+
 function dvSaveHistorial(){
   try{ localStorage.setItem('trx_dv_historial',JSON.stringify(DV.historial)); }catch(e){}
   dvSaveRegistros();
@@ -5148,6 +5247,7 @@ function dvSaveHistorial(){
 
 function dvSaveRegistros(){
   DV._lastSaveTs = Date.now(); // guard: protect from Firebase overwrite
+  dvEnsureIds(); dvSaveMeta();
   try{
     localStorage.setItem('trx_dv_registros',JSON.stringify({
       registros: DV.registros,
@@ -5264,7 +5364,7 @@ function dvRefreshSupPanel(){
 
 function dvAgregar(){
   // unshift = insert at position 0 (top of list)
-  DV.registros.unshift({ monta:'', cortina:'', origen:'', hora:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}) });
+  DV.registros.unshift({ _id:dvNewId(), _c:Date.now(), _mod:Date.now(), monta:'', cortina:'', origen:'', hora:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}) });
   DV._lastSaveTs = Date.now();
   dvSaveRegistros();
   dvRender();
@@ -5296,6 +5396,7 @@ function dvEliminarIncidencia(i){
 }
 
 function dvEliminar(i){
+  if(DV.registros[i]&&DV.registros[i]._id) DV.tomb[DV.registros[i]._id]=Date.now();
   DV.registros.splice(i,1);
   dvSaveRegistros();
   dvRender();
@@ -5357,9 +5458,11 @@ function dvCerrarTurno(){
   }
 
   // Add valid registros to entry — upsert by _dvIdx to avoid duplicates
+  dvEnsureIds();
   regsValidos.forEach((r,i)=>{
     const snap = {
       ...r,
+      _id      : r._id||dvNewId(),
       _dvIdx   : i,
       _ts      : Date.now(),
       _isoDate : new Date().toISOString().slice(0,10),
@@ -5369,12 +5472,13 @@ function dvCerrarTurno(){
       }))
     };
     // Upsert: if already added (e.g. by dvIncGuardar), replace; otherwise push
-    const ei = entry.registros.findIndex(function(x){ return x._dvIdx===i; });
+    const ei = entry.registros.findIndex(function(x){ return dvKey(x)===dvKey(snap); });
     if(ei>=0) entry.registros[ei]=snap;
     else entry.registros.push(snap);
   });
 
-  // Clear current turn
+  // Clear current turn (los ids salen del turno activo: otros equipos no los vuelven a meter)
+  DV.registros.forEach(function(r){ if(r._id) DV.moved[r._id]=Date.now(); });
   DV.registros = [];
   DV.turno     = '';
   DV.sup       = '';
@@ -5394,7 +5498,7 @@ function dvCerrarTurno(){
 
 function dvBorrarHistorial(){
   if(!confirm('¿Borrar TODO el historial de descargas? Esta acción no se puede deshacer.')) return;
-  DV.historial=[];
+  DV.historial=[]; DV.histClearTs=Date.now(); dvSaveMeta();
   dvSaveHistorial();
   dvRender();
 }
@@ -5806,8 +5910,9 @@ function dvGuardarEnHistorial(reg, regIdx){
     DV.historial.push(entry);
   }
   // Upsert by regIdx
+  if(!reg._id) reg._id=dvNewId();
   const d=new Date(); const snap = {...reg, _dvIdx:regIdx, _ts:d.getTime(), _isoDate:d.toISOString().slice(0,10)};
-  const ei = entry.registros.findIndex(r=>r._dvIdx===regIdx);
+  const ei = entry.registros.findIndex(r=>dvKey(r)===dvKey(snap));
   if(ei>=0) entry.registros[ei]=snap;
   else entry.registros.push(snap);
   dvSaveHistorial();
@@ -6213,7 +6318,7 @@ function dvExportarDia(fecha){
 
 function dvBorrarHistorialTodo(){
   if(!confirm('¿Borrar TODO el historial de descargas? Esta acción no se puede deshacer.')) return;
-  DV.historial = [];
+  DV.historial = []; DV.histClearTs=Date.now(); dvSaveMeta();
   DV._histDeleteTs = Date.now();
   try{ localStorage.setItem('trx_dv_historial','[]'); }catch(e){}
   if(typeof fbSave==='function') fbSave();
@@ -6225,6 +6330,8 @@ function dvBorrarHistorialTodo(){
 
 function dvBorrarTurnoHist(fecha, turno){
   if(!confirm('¿Borrar el historial del turno '+turno+' del día '+fecha+'? Esta acción no se puede deshacer.')) return;
+  DV.historial.forEach(function(b){ if(b._dayKey===fecha && b.turno===turno) (b.registros||[]).forEach(function(r){ DV.tomb[dvKey(r)]=Date.now(); }); });
+  dvSaveMeta();
   DV.historial = DV.historial.filter(b=>!(b._dayKey===fecha && b.turno===turno));
   DV._histDeleteTs = Date.now(); // guard: prevent Firebase from restoring deleted record
   dvSaveHistorial();
@@ -7612,6 +7719,7 @@ function _restoreFromStorage(){
         if(p.sessionTurno) S.sessionTurno=p.sessionTurno;
         if(p.sessionSup) S.sessionSup=p.sessionSup;
         if(p.turnoHistorial) S.turnoHistorial=p.turnoHistorial;
+        if(p.activeEmbs&&p.activeEmbs.length){ S.activeEmbs=p.activeEmbs; S.activeTs=p.activeTs||0; }
         console.log('[restore] '+S.rows.length+' rows from localStorage');
       }
     }
@@ -7860,7 +7968,7 @@ function fbSave(){
       const _trimDvHist=(DV.historial||[]).slice(-10);
       const payload = {
         rows: S.rows.map(_trimRow),
-        buildTs: S._lastBuildTs||0,
+        buildTs: Math.max(S._lastBuildTs||0, window._lastAppliedBuildTs||0),
         userEdits: (function(){
           var ue={}; Object.keys(S.userEdits||{}).forEach(function(k){
             var v={...S.userEdits[k]}; delete v.evidencias; ue[k]=v;
@@ -7872,8 +7980,10 @@ function fbSave(){
         sessionSup: S.sessionSup,
         dvRegistros: DV.registros,
         dvHistorial: _trimDvHist,
+        activeEmbs: S.activeEmbs||null, activeTs: S.activeTs||0,
         dvTurno: DV.turno,
         dvSup: DV.sup,
+        dvTomb: DV.tomb, dvMoved: DV.moved, dvClearTs: DV.histClearTs||0,
         incRegistros: (INC.registros||[]).slice(-50).map(function(r){
           var rr={...r}; delete rr.fotos; return rr; // drop redundant 'fotos' array, keep single 'foto'
         }),
@@ -7911,7 +8021,7 @@ function fbSave(){
       const _safePayload=_sanitize(payload);
 
       autoSaveVerifHistorial(); // persist verif assignments
-      try{ localStorage.setItem('trx_state', JSON.stringify({rows:_safePayload.rows,userEdits:payload.userEdits,sessionTurno:payload.sessionTurno,sessionSup:payload.sessionSup,turnoHistorial:payload.turnoHistorial})); }catch(e){}
+      try{ localStorage.setItem('trx_state', JSON.stringify({rows:_safePayload.rows,userEdits:payload.userEdits,sessionTurno:payload.sessionTurno,sessionSup:payload.sessionSup,turnoHistorial:payload.turnoHistorial,activeEmbs:S.activeEmbs||null,activeTs:S.activeTs||0})); }catch(e){}
       const ref = FB.doc(FB.db, 'tracker', DOC_ID);
       await FB.setDoc(ref, _safePayload);
       // Update sync dot green
@@ -7926,6 +8036,7 @@ function fbSave(){
 }
 
 function applyRemoteData(data){
+  window._remoteSeen=true;
   if(typeof healStg==='function'){ healStg(); if(data.stgMap){ S.stgMap=S.stgMap||{}; Object.keys(data.stgMap).forEach(function(k){ if(data.stgMap[k]&&!S.stgMap[k]) S.stgMap[k]=data.stgMap[k]; }); } }
 
   // Detect assignment changes from other devices BEFORE overwriting S.rows
@@ -7946,6 +8057,9 @@ function applyRemoteData(data){
       }
     });
   }
+  if(data.activeEmbs && data.activeEmbs.length && (data.activeTs||0) >= (S.activeTs||0)){
+    S.activeEmbs=data.activeEmbs; S.activeTs=data.activeTs||0;
+  }
   // Don't overwrite S.rows if build() just ran (guard 8 seconds)
   const _msSinceBuild = Date.now()-(S._lastBuildTs||0);
   if(_msSinceBuild > 8000) _adoptRemotePrio(data);
@@ -7957,8 +8071,12 @@ function applyRemoteData(data){
     const _isNewerBuild = !!(data.buildTs && data.buildTs > (window._lastAppliedBuildTs||0));
     // Restaurar si: mismo dispositivo (nuestro propio guardado), O es una carga nueva de otra máquina
     // (gana SIEMPRE, aunque tenga menos filas que antes), O trae más filas, O estamos vacíos.
-    const _shouldRestore = _sameDevice || _isNewerBuild || _incomingRows > _localRows || _localRows === 0;
-    if(_shouldRestore){
+    // Un guardado de un semáforo MÁS VIEJO que el que ya tenemos nunca reemplaza las filas (evita regresar fletes viejos)
+    const _stale = !!(data.buildTs && data.buildTs < Math.max(window._lastAppliedBuildTs||0, S._lastBuildTs||0) && _localRows>0);
+    const _shouldRestore = !_stale && (_sameDevice || _isNewerBuild || _incomingRows > _localRows || _localRows === 0);
+    if(_stale){
+      console.log('[SYNC] filas ignoradas: semáforo más viejo que el actual');
+    } else if(_shouldRestore){
       S.rows = data.rows;
       if(data.buildTs) window._lastAppliedBuildTs = Math.max(window._lastAppliedBuildTs||0, data.buildTs);
     } else if(_incomingRows === _localRows){
@@ -7997,6 +8115,7 @@ function applyRemoteData(data){
         });
       });
     }
+    pruneInactivos();
     if(typeof healStg==='function') healStg();
     console.log('[SYNC] S.rows restore: local='+_localRows+' incoming='+_incomingRows+' sameDevice='+_sameDevice+' restored='+(_shouldRestore||_incomingRows===_localRows));
   } else if(data.rows && _msSinceBuild <= 8000){
@@ -8057,21 +8176,15 @@ function applyRemoteData(data){
   if(data.sessionSup)     S.sessionSup      = data.sessionSup;
   // Sync DV and INC from other devices
   // Guard: never overwrite DV.registros within 30s of a local save
+  // Descargas: FUSIÓN (no reemplazo) para que ninguna descarga se pierda entre equipos
+  dvMergeMeta(data);
   if(data.dvRegistros && Array.isArray(data.dvRegistros)){
-    const _msSinceSave = Date.now()-(DV._lastSaveTs||0);
-    const _sameDevice = data.device && data.device===DEVICE_ID;
-    if(!_sameDevice || _msSinceSave > 60000){
-      DV.registros = data.dvRegistros;
-    }
+    DV.registros = dvMergeLive(data.dvRegistros);
+    try{ localStorage.setItem('trx_dv_registros',JSON.stringify({registros:DV.registros,turno:DV.turno,sup:DV.sup,_supSetByUser:DV._supSetByUser||false})); }catch(e){}
   }
   if(data.dvHistorial !== undefined && Array.isArray(data.dvHistorial)){
-    const _msHistDel = Date.now()-(DV._histDeleteTs||0);
-    const _histSameDevice = data.device && data.device===DEVICE_ID;
-    // Don't overwrite if this device just deleted (60s guard) — but allow cross-device
-    if(data.dvHistorial.length > 0 && (!_histSameDevice || _msHistDel > 60000)){
-      DV.historial = data.dvHistorial;
-      try{ localStorage.setItem('trx_dv_historial',JSON.stringify(DV.historial)); }catch(e){}
-    }
+    DV.historial = dvMergeHist(data.dvHistorial);
+    try{ localStorage.setItem('trx_dv_historial',JSON.stringify(DV.historial)); }catch(e){}
   }
   if(data.dvTurno)        DV.turno          = data.dvTurno;
   // Only restore dvSup from Firebase if user hasn't set it manually this session
@@ -8482,7 +8595,95 @@ function toggleTema(){
   applyTema(t);
 }
 applyTema(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');
-(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v17dic-1400'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
+(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-1005'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
+</script>
+
+
+
+<!-- ═══ Manual de uso ═══ -->
+<style>
+#manualOv{position:fixed;inset:0;z-index:99990;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+#manualBox{background:var(--card,#1a2332);color:var(--text,#e5e7eb);border:1px solid var(--border,#2a3547);border-radius:14px;max-width:860px;width:100%;box-shadow:0 16px 50px rgba(0,0,0,.5)}
+#manualBox .mh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border,#2a3547);position:sticky;top:0;background:var(--card,#1a2332);border-radius:14px 14px 0 0}
+#manualBox .mh b{font-size:15px}
+#manualBox .mh button{background:none;border:0;color:inherit;font-size:20px;cursor:pointer}
+#manualBox .mb{padding:6px 20px 20px;font-size:13px;line-height:1.55}
+#manualBox h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--cyan,#06B6D4);margin:18px 0 6px}
+#manualBox ul,#manualBox ol{margin:4px 0 4px 20px;padding:0}
+#manualBox li{margin:3px 0}
+#manualBox .tip{border-left:3px solid var(--amber,#F59E0B);background:rgba(245,158,11,.08);padding:7px 10px;border-radius:0 8px 8px 0;margin:8px 0}
+#manualBox code{font-family:'IBM Plex Mono',monospace;font-size:12px;background:rgba(255,255,255,.07);padding:1px 5px;border-radius:4px}
+</style>
+<div id="manualOv" onclick="if(event.target===this)manualCerrar()">
+ <div id="manualBox">
+  <div class="mh"><b>📖 Manual de uso — Tracker de embarques MACRO TOLUCA</b><button onclick="manualCerrar()" title="Cerrar">✕</button></div>
+  <div class="mb">
+   <h3>1. Para qué sirve</h3>
+   <p>Es el tablero del turno: muestra cada flete del semáforo con su avance (tareas, restos, carga), pallets, picking pendiente, transporte, montacarguista, verificador y estatus. Todos los equipos ven la misma información en tiempo real.</p>
+
+   <h3>2. Armar el tracker al inicio del turno</h3>
+   <ol>
+    <li>En <b>Paso 1</b> carga los tres archivos: <b>Semáforo</b>, <b>Detalle de avance</b> (puedes subir varios) y <b>PTR</b> (pallets y restos).</li>
+    <li>Presiona <b>Construir tracker</b>. La lista de fletes siempre sale del Semáforo; el Detalle y el PTR completan los datos.</li>
+    <li>Revisa la línea de estado debajo de los botones: te dice cuántos fletes hay, si el PTR trae Restos y de qué columna se tomó la PR (Staying).</li>
+   </ol>
+   <div class="tip">Para <b>actualizar durante el turno</b>: carga el nuevo Semáforo (o solo Detalle/PTR) y vuelve a presionar <b>Construir tracker</b>. Las asignaciones (precarga, montacarguista, verificador, prioridad) se conservan. Si cargas solo Detalle/PTR, el semáforo no cambia.</div>
+   <p><b>Reiniciar</b> borra el tracker: úsalo solo al empezar un turno nuevo y respalda antes (Exportar CSV).</p>
+
+   <h3>3. Tarjetas de arriba</h3>
+   <p>Total de fletes, con transporte, sin transporte, cargados, verificados, fuera de tiempo, tareas faltantes, pallets pendientes y picking faltante. Con/sin transporte cuenta solo los fletes que aún no se cargan.</p>
+
+   <h3>4. Tracker maestro (columnas)</h3>
+   <ul>
+    <li><b>#</b>: posición del flete en el orden de salida. <b>PR</b>: columna Staying del Detalle (PR asignada al embarque).</li>
+    <li><b>Embarque / Cliente / Semáforo / Unidad / Cortina</b>: datos del flete. La cortina aparece como "Rampa N" cuando ya tiene transporte.</li>
+    <li><b>Pal.</b> y <b>Picking</b>: los pallets y restos <u>siempre</u> vienen del PTR (columnas Pallets y Restos). Picking pendiente = Restos del PTR − lo ya armado. Si queda en 0 aparece "Listo"; "N/A" significa que el PTR no trae Restos para ese flete.</li>
+    <li><b>%Tareas / %Restos / %Carga</b>: avance que viene del Detalle. Un flete con %Carga = 100 pasa solo a CARGADO; uno con menos de 100 no se marca cargado.</li>
+    <li><b>Precarga, Montacarguista, Verificador, Customizador</b>: se asignan escribiendo/seleccionando en la fila. Al pasar el mouse sobre el nombre se ve el nombre completo.</li>
+    <li><b>Estatus Op.</b>: PENDIENTE, POR VERIFICAR, POR CARGAR, EN PROCESO o CARGADO. Se cambia en la fila.</li>
+   </ul>
+   <p>Haz clic en una fila para seleccionarla: se muestran burbujas con el <b>contenedor</b> (📦) y los <b>comentarios</b> (💬) del flete. Con la caja de búsqueda y los filtros (horas, estatus, con/sin transporte, picking pendiente, tareas faltantes) encuentras lo que necesitas; puedes ordenar tocando el encabezado de una columna.</p>
+
+   <h3>5. Alertas</h3>
+   <p>La pestaña <b>Alertas</b> avisa de: fletes <b>fuera de tiempo</b>, <b>por quemarse</b> (menos de 1 hora), con <b>menos de 2 u 8 horas</b> para salir, <b>nuevos</b> en el semáforo y fletes que <b>cambiaron de posición</b> al cargar un semáforo nuevo. Solo se consideran los fletes del último semáforo cargado; los cargados no generan alerta.</p>
+
+   <h3>6. Descargas e Histórico</h3>
+   <ul>
+    <li><b>Descargas</b>: registra cada descarga (montacarguista, cortina, origen, hora) y sus incidencias. Elige el turno y el supervisor y, al terminar, usa <b>Cerrar turno</b> para guardarlas en el historial.</li>
+    <li><b>Histórico</b>: consulta descargas e incidencias de días anteriores, exporta e imprime PDF.</li>
+   </ul>
+
+   <h3>7. Otros botones de la barra superior</h3>
+   <ul>
+    <li><b>Exportar CSV</b>: respaldo del tracker actual.</li>
+    <li><b>Cargar guardado</b>: recupera el último estado guardado sin subir archivos.</li>
+    <li><b>Turno montacarguistas</b>: pantalla grande con el flete que le toca a cada montacarguista.</li>
+    <li><b>Actualizar vista</b>: refresca la información en pantalla.</li>
+    <li><b>Reporte de turno</b>: resumen del turno para imprimir o compartir.</li>
+    <li><b>Respaldo y limpieza</b>: respalda todo y borra lo de más de 7 días para que la sincronización siga ágil.</li>
+    <li>☀️: cambia entre tema oscuro y blanco.</li>
+   </ul>
+
+   <h3>8. Roles</h3>
+   <ul>
+    <li><b>Administrador</b>: puede editar todo.</li>
+    <li><b>Documentador</b> y <b>Visitante</b>: tienen acceso limitado según su rol; ven la información actualizada en tiempo real.</li>
+   </ul>
+
+   <h3>9. Buenas prácticas</h3>
+   <ul>
+    <li>Cierra y abre el tracker con la <b>misma versión</b> en todos los equipos (la versión aparece junto al reloj). Si algo no coincide, recarga la página.</li>
+    <li>Una sola persona carga los archivos y construye el tracker; los demás solo consultan o asignan.</li>
+    <li>Antes de <b>Reiniciar</b> o <b>Construir</b> con datos dudosos, exporta el CSV.</li>
+    <li>Si un flete no aparece en el semáforo nuevo, ya no es vigente y sale del tracker y de las alertas.</li>
+   </ul>
+  </div>
+ </div>
+</div>
+<script>
+function manualAbrir(){ document.getElementById('manualOv').style.display='flex'; }
+function manualCerrar(){ document.getElementById('manualOv').style.display='none'; }
+document.addEventListener('keydown',function(e){ if(e.key==='Escape') manualCerrar(); });
 </script>
 </body>
 </html>
