@@ -1829,7 +1829,7 @@ function patchDetPtr(){
       }
       r.tr = fc(D,['T. Restos','T.Restos'])||r.tr;
       r.ar = fc(D,['A. Restos','A.Restos'])||''; r._arDerivado=false;
-      r.tra = fc(D,['Unidad','No. Unidad','No Unidad','Placa','Tracto','Transportista'])||r.tra;
+      // La Unidad viene del Semáforo: el Detalle no la cambia
       r.con = getCortina(D)||r.con; // convert DI-N → 'Rampa N'
       r.contenedor = fc(D,['# Contenedor','Contenedor'])||r.contenedor;
       r.stg = (fcStg(D).v||r.stg||'');
@@ -1981,7 +1981,7 @@ function build(){
     S.rows.push({
       emb: k,
       nom: fc(D,['Nombre','nombre','NOMBRE','Cliente','cliente']) || fc(r,['Nombre','nombre','Cliente','cliente','Destino','destino','CLIENTE','DESTINO']) || fc(r,['NOMBRE']) || '',
-      tra: fc(D,['Unidad','No. Unidad','No Unidad','Placa','Tracto','Transportista'])||fc(r,['Unidad','Tipo trailer','trailer'])||'',
+      tra: fc(r,['Tipo trailer','Tipo Trailer','trailer'])||'', // UNIDAD: columna 'Tipo trailer' del Semáforo
       sem: (()=>{
         const v=fc(r,['SEMAFORO CARGA','Semaforo Carga','semaforo','SEMÁFORO']);
         if(!v&&v!==0) return '';
@@ -2349,7 +2349,7 @@ function applyNew(){
     const saved=S.userEdits[k]||{};
     S.rows.push({
       emb:k, nom:fc(r,['Nombre','nombre'])||'',
-      tra:fc(D,['Unidad','No. Unidad','No Unidad','Placa','Tracto','Transportista'])||fc(r,['Unidad','Tipo trailer','trailer'])||'',
+      tra: fc(r,['Tipo trailer','Tipo Trailer','trailer'])||'', // UNIDAD: columna 'Tipo trailer' del Semáforo
       sem:fc(r,['SEMAFORO CARGA','semaforo carga','semáforo'])||'',
       ci:fc(r,['FECHA Y HORA CITA','fecha cita','cita'])||'',
       pal:fc(P,['Pallets','pallets'])||'',
@@ -8595,7 +8595,7 @@ function toggleTema(){
   applyTema(t);
 }
 applyTema(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');
-(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-1005'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
+(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-1040'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
 </script>
 
 
