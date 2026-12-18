@@ -5239,6 +5239,34 @@ function dvMergeHist(remote){
   return keys.map(function(k){ return byKey[k]; }).filter(function(b){ return b.registros.length>0; });
 }
 
+// ── Solo las descargas de HOY viven en "Descargas de turno"; lo anterior va al Historial ──
+function dvShiftKey(d){ d=d||new Date(); var x=new Date(d.getTime()); if(x.getHours()<6) x.setDate(x.getDate()-1); return x.toLocaleDateString('es-MX'); }
+function dvPurgeLive(){
+  var today=dvShiftKey(), cal=new Date().toLocaleDateString('es-MX'), changed=false;
+  if(!DV.registros||!DV.registros.length) return false;
+  var oldFps={};
+  (DV.historial||[]).forEach(function(b){
+    if(b._dayKey===today||b._dayKey===cal) return;
+    (b.registros||[]).forEach(function(r){ oldFps[dvKey(r)]=1; oldFps['F'+dvFp(r)]=1; });
+  });
+  var keep=[];
+  DV.registros.forEach(function(r){
+    var viejo=(r._dk && r._dk!==today) || oldFps[dvKey(r)] || oldFps['F'+dvFp(r)];
+    if(!viejo){ keep.push(r); return; }
+    changed=true;
+    if(r._id) DV.moved[r._id]=Date.now();
+    var ya=(DV.historial||[]).some(function(b){ return (b.registros||[]).some(function(x){ return dvKey(x)===dvKey(r)||('F'+dvFp(x))===('F'+dvFp(r)); }); });
+    if(!ya && (r.monta||r.cortina||r.origen||(r.incidencias||[]).length)){
+      var dk=r._dk||today, tn=r._tn||DV.turno||'1';
+      var e=DV.historial.find(function(b){ return b._dayKey===dk && b.turno===tn; });
+      if(!e){ e={_dayKey:dk,turno:tn,turnoNom:{'1':'1er Turno','2':'2do Turno','3':'3er Turno'}[tn]||('Turno '+tn),sup:r.sup||DV.sup||'',supNombre:(SUPS[r.sup||DV.sup]||''),fecha:dk,registros:[]}; DV.historial.push(e); }
+      e.registros.push(Object.assign({},r,{_ts:r._ts||r._c||Date.now()}));
+    }
+  });
+  if(changed){ DV.registros=keep; dvSaveMeta(); }
+  return changed;
+}
+
 function dvSaveHistorial(){
   try{ localStorage.setItem('trx_dv_historial',JSON.stringify(DV.historial)); }catch(e){}
   dvSaveRegistros();
@@ -5364,7 +5392,7 @@ function dvRefreshSupPanel(){
 
 function dvAgregar(){
   // unshift = insert at position 0 (top of list)
-  DV.registros.unshift({ _id:dvNewId(), _c:Date.now(), _mod:Date.now(), monta:'', cortina:'', origen:'', hora:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}) });
+  DV.registros.unshift({ _id:dvNewId(), _c:Date.now(), _mod:Date.now(), _dk:dvShiftKey(), _tn:DV.turno||'', monta:'', cortina:'', origen:'', hora:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}) });
   DV._lastSaveTs = Date.now();
   dvSaveRegistros();
   dvRender();
@@ -6107,6 +6135,7 @@ function dvIncEmail(){
 function dvRender(){
   const lst = g('dvList');
   if(!lst) return;
+  if(dvPurgeLive()){ try{ dvSaveRegistros(); dvSaveHistorial(); }catch(e){} }
 
   const regs = DV.registros;
   g('dv-total').textContent    = regs.length;
@@ -8180,6 +8209,7 @@ function applyRemoteData(data){
   dvMergeMeta(data);
   if(data.dvRegistros && Array.isArray(data.dvRegistros)){
     DV.registros = dvMergeLive(data.dvRegistros);
+    dvPurgeLive();
     try{ localStorage.setItem('trx_dv_registros',JSON.stringify({registros:DV.registros,turno:DV.turno,sup:DV.sup,_supSetByUser:DV._supSetByUser||false})); }catch(e){}
   }
   if(data.dvHistorial !== undefined && Array.isArray(data.dvHistorial)){
@@ -8595,7 +8625,7 @@ function toggleTema(){
   applyTema(t);
 }
 applyTema(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');
-(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-1040'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
+(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-1200'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
 </script>
 
 
