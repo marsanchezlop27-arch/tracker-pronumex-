@@ -3069,6 +3069,47 @@ function render(){
 // escribir un comentario) podía "regresar solo" unos segundos después.
 const _localEditLock = {}; // { 'emb::field': timestampMs }
 const LOCAL_EDIT_LOCK_MS = 20000; // 20 segundos de protección
+
+// ── Sincronización de ediciones: cada campo editado lleva su hora (_t). Gana el cambio MÁS RECIENTE, venga de donde venga ──
+var _UE_SKIP={prio:1,prioNum:1,prioTs:1,evidencias:1,_t:1};
+function ueStamp(){
+  if(!S.userEdits) return;
+  var first=!S._ueSig; if(first) S._ueSig={};
+  Object.keys(S.userEdits).forEach(function(emb){
+    var ue=S.userEdits[emb]; if(!ue||typeof ue!=='object') return;
+    Object.keys(ue).forEach(function(f){
+      if(_UE_SKIP[f]) return;
+      var key=emb+'|'+f, sg=JSON.stringify(ue[f]);
+      if(S._ueSig[key]===sg) return;
+      S._ueSig[key]=sg;
+      if(first) return; // línea base al cargar: no se re-sella lo que ya estaba
+      if(!ue._t) ue._t={}; ue._t[f]=Date.now();
+    });
+  });
+}
+function ueMerge(remote){
+  if(!remote||typeof remote!=='object') return;
+  ueStamp();
+  if(!S.userEdits) S.userEdits={};
+  Object.keys(remote).forEach(function(emb){
+    var ru=remote[emb]; if(!ru||typeof ru!=='object') return;
+    if(!S.userEdits[emb]) S.userEdits[emb]={};
+    var lu=S.userEdits[emb];
+    Object.keys(ru).forEach(function(f){
+      if(_UE_SKIP[f]) return;
+      var rt=(ru._t&&ru._t[f])||0, lt=(lu._t&&lu._t[f])||0;
+      var hasL=Object.prototype.hasOwnProperty.call(lu,f);
+      var take = !hasL || (rt>lt);
+      if(take){
+        lu[f]=ru[f];
+        if(rt){ if(!lu._t) lu._t={}; lu._t[f]=rt; }
+        if(S._ueSig) S._ueSig[emb+'|'+f]=JSON.stringify(ru[f]);
+      }
+    });
+    // campos de prioridad: se mantiene la lógica propia (prioTs)
+    ['prio','prioNum','prioTs'].forEach(function(f){ if(lu[f]===undefined && ru[f]!==undefined) lu[f]=ru[f]; });
+  });
+}
 function lockLocalEdit(emb, field){
   _localEditLock[emb+'::'+field] = Date.now();
 }
@@ -5226,7 +5267,7 @@ function dvMergeLive(remote){
     if(DV.tomb[k]||DV.moved[k]) return;
     if(!r._id){ var f=dvFp(r); if(DV.moved['F'+f]||(dvHasData(r)&&fps[f])) return; }
     if(!map[k]){ map[k]=r; order.push(k); }
-    else if((r._mod||0)>(map[k]._mod||0)){ map[k]=r; }
+    else if((r._mod||0)>(map[k]._mod||0)){ var _old=map[k]; map[k]=r; ['foto','fotos'].forEach(function(f){ if(_old[f]&&!r[f]) r[f]=_old[f]; }); }
   });
   var out=order.filter(function(k){ return !(DV.tomb[k]||DV.moved[k]); }).map(function(k){ return map[k]; });
   out.sort(function(a,b){ return (b._c||0)-(a._c||0); });
@@ -7995,6 +8036,12 @@ let saveTimer = null;
 const DEVICE_ID = Math.random().toString(36).slice(2);
 let lastSavedTs = 0;
 
+function syncWarn(msg){
+  var el=document.getElementById('syncWarn');
+  if(!msg){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('div'); el.id='syncWarn'; el.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:99999;background:#B91C1C;color:#fff;padding:7px 16px;border-radius:0 0 10px 10px;font-size:12px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.4);max-width:90vw;cursor:pointer'; el.onclick=function(){ el.remove(); }; document.body.appendChild(el); }
+  el.textContent=msg;
+}
 function fbSave(){
   if(!fbReady||!window.FB) return;
   clearTimeout(saveTimer);
@@ -8002,6 +8049,7 @@ function fbSave(){
     try{
       const ts = Date.now();
       lastSavedTs = ts;
+      try{ ueStamp(); }catch(e){}
       // Trim rows — only keep fields needed for sync
       // Helper: replace undefined with '' to avoid Firestore error
       const _s=function(v){return v===undefined||v===null?'':v;};
@@ -8057,20 +8105,29 @@ function fbSave(){
       const _payloadStr=JSON.stringify(payload);
       const _kb=Math.round(_payloadStr.length/1024);
       console.log('[fbSave] payload '+_kb+'KB');
-      if(_payloadStr.length>700000){
-        console.warn('[fbSave] TRIMMING payload '+_kb+'KB');
+      const _bytes=function(o){ try{ return new TextEncoder().encode(JSON.stringify(o)).length; }catch(e){ return JSON.stringify(o).length; } };
+      const _noPhotos=function(o){ return JSON.parse(JSON.stringify(o,function(k,v){ return (typeof v==='string'&&v.indexOf('data:')===0&&v.length>2000)?'':v; })); };
+      let _fin=_bytes(payload);
+      if(_fin>700000){
+        console.warn('[fbSave] TRIMMING payload '+Math.round(_fin/1024)+'KB');
         payload.turnoHistorial=_trimHist.slice(-3);
         payload.dvHistorial=_trimDvHist.slice(-5);
         payload.incRegistros=(INC.registros||[]).slice(-20).map(function(r){
-          var rr={...r}; delete rr.fotos; delete rr.foto; return rr; // drop photos entirely if still too big
+          var rr={...r}; delete rr.fotos; delete rr.foto; return rr;
         });
         payload.custHistorial=(CUST.historial||[]).slice(-50);
         payload.posAlerts=[];
-        // (evidencias are now tiny URL refs, no need to drop)
+        _fin=_bytes(payload);
       }
-      const _finalKb=Math.round(JSON.stringify(payload).length/1024);
-      if(_finalKb>950){
+      if(_fin>850000){ // fotos incrustadas (base64) fuera del documento compartido; siguen guardadas en este equipo
+        payload.dvRegistros=_noPhotos(payload.dvRegistros); payload.dvHistorial=_noPhotos(payload.dvHistorial);
+        payload.incRegistros=_noPhotos(payload.incRegistros); _fin=_bytes(payload);
+      }
+      if(_fin>850000){ payload.dvHistorial=payload.dvHistorial.slice(-2); payload.turnoHistorial=[]; payload.custHistorial=[]; payload.incRegistros=(payload.incRegistros||[]).slice(-5); _fin=_bytes(payload); }
+      const _finalKb=Math.round(_fin/1024);
+      if(_fin>980000){
         console.error('[fbSave] STILL TOO LARGE '+_finalKb+'KB — aborting save');
+        syncWarn('⚠ NO se está sincronizando: los datos pesan '+_finalKb+' KB (límite ~1000 KB). Usa "Respaldo y limpieza".');
         return;
       }
       // Deep-sanitize: replace undefined with null (Firebase rejects undefined)
@@ -8085,11 +8142,13 @@ function fbSave(){
       try{ localStorage.setItem('trx_state', JSON.stringify({rows:_safePayload.rows,userEdits:payload.userEdits,sessionTurno:payload.sessionTurno,sessionSup:payload.sessionSup,turnoHistorial:payload.turnoHistorial,activeEmbs:S.activeEmbs||null,activeTs:S.activeTs||0})); }catch(e){}
       const ref = FB.doc(FB.db, 'tracker', DOC_ID);
       await FB.setDoc(ref, _safePayload);
+      syncWarn('');
       // Update sync dot green
       const dot=document.getElementById('syncDot');
       if(dot){dot.style.background='var(--green)';setTimeout(()=>dot.style.background='',2000);}
     }catch(e){
       console.error('fbSave error',e);
+      syncWarn('⚠ No se pudo guardar en la nube: '+((e&&e.message)||e)+'. Los cambios NO llegan a otros equipos.');
       const dot=document.getElementById('syncDot');
       if(dot) dot.style.background='var(--red)';
     }
@@ -8124,6 +8183,7 @@ function applyRemoteData(data){
   // Don't overwrite S.rows if build() just ran (guard 8 seconds)
   const _msSinceBuild = Date.now()-(S._lastBuildTs||0);
   if(_msSinceBuild > 8000) _adoptRemotePrio(data);
+  if(data.userEdits && _msSinceBuild > 8000){ try{ ueMerge(data.userEdits); }catch(e){ console.error('ueMerge',e); } }
   if(data.rows && _msSinceBuild > 8000){
     const _sameDevice = data.device && data.device===DEVICE_ID;
     const _incomingRows = data.rows.length;
@@ -8139,6 +8199,7 @@ function applyRemoteData(data){
       console.log('[SYNC] filas ignoradas: semáforo más viejo que el actual');
     } else if(_shouldRestore){
       S.rows = data.rows;
+      if(data.buildTs && (data.activeTs||0)<data.buildTs && !_sameDevice){ S.activeEmbs=null; } // semáforo de una versión sin lista vigente: no podar con una lista vieja
       if(data.buildTs) window._lastAppliedBuildTs = Math.max(window._lastAppliedBuildTs||0, data.buildTs);
     } else if(_incomingRows === _localRows){
       // Same count — merge row by row: take incoming fields but keep local userEdits
@@ -8208,7 +8269,7 @@ function applyRemoteData(data){
   // "viejo" (por el orden en que llegan los eventos de sincronización), un cambio
   // que acabas de hacer localmente (ej. quitar una prioridad) ya NO se revierte solo,
   // porque lo local siempre gana campo por campo sobre lo que traiga Firebase.
-  if(data.userEdits && _msSinceBuild > 8000){
+  if(false && data.userEdits && _msSinceBuild > 8000){
     const _remoteUE = data.userEdits;
     const _mergedUE = {};
     Object.keys(_remoteUE).forEach(k=>{ _mergedUE[k] = Object.assign({}, _remoteUE[k]); });
@@ -8657,7 +8718,7 @@ function toggleTema(){
   applyTema(t);
 }
 applyTema(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');
-(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-1400'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
+(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-2130'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
 </script>
 
 
