@@ -7079,7 +7079,7 @@ function renderResumen(){
     const semLabel=semUrgente?(r.sem||'Sin estado')+' ⚠':(r.sem||'—');
     const semCell=`<div><span class="b ${semBadgeCls}" data-cita="${r.ci||''}">${es(semLabel)}</span>${r.con?`<div style="margin-top:4px;font-size:10px;color:var(--text2);font-family:'IBM Plex Mono',monospace;font-weight:600">${fmtCortina(r.con)}</div>`:''}</div>`;
 
-    const opts=['','POR VERIFICAR','POR CARGAR','PENDIENTE','CARGADO'].map(v=>
+    const opts=['','POR VER. PICK','POR CARGAR','CARGADO','SIG SEMANA','CANCELADO','POR CUSTOMIZAR'].map(v=>
       `<option value="${v}"${(r.estop||'PENDIENTE')===v?' selected':''}>${v||'— estatus —'}</option>`).join('');
 
     // Transporte badge
