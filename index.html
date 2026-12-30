@@ -49,9 +49,9 @@ window.FB = { auth: fbAuth, db: fbDb, storage: fbStorage,
   }
 };
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" media="print" onload="this.media='all'">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
 
 .col-toggle{font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;cursor:pointer;padding:3px 8px;border-radius:5px;border:1px solid var(--border);background:var(--navy2)}
 .col-toggle input{accent-color:var(--cyan);width:13px;height:13px;cursor:pointer}
@@ -215,6 +215,9 @@ tr.rf{background:rgba(239,68,68,.06)}
 .est-ep{background:rgba(245,158,11,.18);color:#FCD34D;border:1px solid rgba(245,158,11,.3)}
 .est-pe{background:rgba(139,92,246,.18);color:#C4B5FD;border:1px solid rgba(139,92,246,.3)}
 .est-ca{background:rgba(16,185,129,.18);color:#6EE7B7;border:1px solid rgba(16,185,129,.3)}
+.est-pa{background:rgba(59,130,246,.18);color:#93C5FD;border:1px solid rgba(59,130,246,.3)}
+.est-ss{background:rgba(148,163,184,.18);color:#CBD5E1;border:1px solid rgba(148,163,184,.3)}
+.est-cn{background:rgba(244,63,94,.18);color:#FDA4AF;border:1px solid rgba(244,63,94,.3)}
 .est-vf{background:rgba(6,182,212,.18);color:#67E8F9;border:1px solid rgba(6,182,212,.3)}
 .est-cx{background:rgba(100,116,139,.18);color:#CBD5E1;border:1px solid rgba(100,116,139,.3)}
 /* sort priority indicator on semaforo col */
@@ -873,7 +876,7 @@ html[data-theme="light"] .btn[style*="var(--brand)"]{color:#6B7400!important;bor
     <div class="filters">
       <input type="text" id="qry" placeholder="Buscar embarque o nombre…" oninput="render()">
       <div id="fHrsWrap" style="position:relative;display:inline-block"><button id="fHrsBtn" onclick="tkToggleHrsDrop(event)" style="background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:5px;height:28px;white-space:nowrap">Horas<span id="fHrsBadge" style="display:none;background:var(--brand);color:#000;border-radius:10px;padding:0 4px;font-size:9px;font-weight:700;line-height:14px"></span><svg width="9" height="5" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div id="fHrsDrop" style="display:none;position:absolute;top:30px;left:0;background:var(--card);border:1px solid var(--border2);border-radius:6px;padding:4px 0;z-index:300;min-width:120px;box-shadow:0 3px 10px rgba(0,0,0,.3)"><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="24" style="width:11px;height:11px"> ≤ 24h</label><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="36" style="width:11px;height:11px"> 25–36h</label><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="48" style="width:11px;height:11px"> 37–48h</label><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="72" style="width:11px;height:11px"> 49–72h</label><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="otros" style="width:11px;height:11px"> +72h/sin cita</label><div style="border-top:1px solid var(--border2);margin:3px 0"></div><div style="display:flex;gap:4px;padding:3px 8px"><button onclick="tkHrsClear()" style="flex:1;padding:3px 0;font-size:9px;background:none;border:1px solid var(--border2);border-radius:4px;color:var(--text3);cursor:pointer">✕ Borrar</button><button onclick="tkHrsApply()" style="flex:1;padding:3px 0;font-size:9px;background:var(--brand);border:none;border-radius:4px;color:#000;cursor:pointer;font-weight:600">✓ OK</button></div></div></div>
-      <div id="fEstopWrap" style="position:relative;display:inline-block"><button id="fEstopBtn" onclick="dvToggleEstopDrop(event)" style="background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:6px;height:30px;white-space:nowrap">Estatus OP<span id="fEstopBadge" style="display:none;background:var(--brand);color:#000;border-radius:10px;padding:0 5px;font-size:9px;font-weight:700;line-height:16px"></span><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M0 3l5 5 5-5z"/></svg></button><div id="fEstopDrop" style="display:none;position:absolute;top:100%;left:0;z-index:500;background:var(--card);border:1px solid var(--border2);border-radius:8px;padding:4px;min-width:160px;box-shadow:0 4px 20px rgba(0,0,0,.4);margin-top:3px"><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;font-weight:700;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" id="fEstopAll" onchange="dvEstopAllChange(this)" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> Todos</label><div style="border-top:1px solid var(--border);margin:2px 0"></div><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR VERIFICAR" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR VERIFICAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR CARGAR" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR CARGAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="PENDIENTE" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> PENDIENTE</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="CARGADO" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> CARGADO</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="EN PROCESO" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> EN PROCESO</label><div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px;padding-left:4px"><button onclick="dvEstopClear()" style="background:none;border:none;color:var(--text3);font-size:10px;cursor:pointer;padding:2px 4px">✕ Limpiar todo</button></div></div></div>
+      <div id="fEstopWrap" style="position:relative;display:inline-block"><button id="fEstopBtn" onclick="dvToggleEstopDrop(event)" style="background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:6px;height:30px;white-space:nowrap">Estatus OP<span id="fEstopBadge" style="display:none;background:var(--brand);color:#000;border-radius:10px;padding:0 5px;font-size:9px;font-weight:700;line-height:16px"></span><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M0 3l5 5 5-5z"/></svg></button><div id="fEstopDrop" style="display:none;position:absolute;top:100%;left:0;z-index:500;background:var(--card);border:1px solid var(--border2);border-radius:8px;padding:4px;min-width:160px;box-shadow:0 4px 20px rgba(0,0,0,.4);margin-top:3px"><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;font-weight:700;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" id="fEstopAll" onchange="dvEstopAllChange(this)" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> Todos</label><div style="border-top:1px solid var(--border);margin:2px 0"></div><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR VERIFICAR" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR VERIFICAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR CARGAR" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR CARGAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="PENDIENTE" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> PENDIENTE</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="CARGADO" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> CARGADO</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="EN PROCESO" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> EN PROCESO</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR ARMAR" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR ARMAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="SIG SEMANA" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> SIG SEMANA</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="CANCELADO" onchange="dvEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> CANCELADO</label><div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px;padding-left:4px"><button onclick="dvEstopClear()" style="background:none;border:none;color:var(--text3);font-size:10px;cursor:pointer;padding:2px 4px">✕ Limpiar todo</button></div></div></div>
       <select id="fTrans" onchange="render()">
         <option value="">Con y sin transporte</option>
         <option value="con">Con cortina (Rampa asignada)</option>
@@ -950,7 +953,7 @@ html[data-theme="light"] .btn[style*="var(--brand)"]{color:#6B7400!important;bor
         </select>
         <div id="fRsHrsWrap" style="position:relative;display:inline-block"><button id="fRsHrsBtn" onclick="rsToggleHrsDrop(event)" style="background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:5px;height:30px;white-space:nowrap">Horas<span id="fRsHrsBadge" style="display:none;background:var(--brand);color:#000;border-radius:10px;padding:0 4px;font-size:9px;font-weight:700;line-height:14px"></span><svg width="9" height="5" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button><div id="fRsHrsDrop" style="display:none;position:absolute;top:32px;left:0;background:var(--card);border:1px solid var(--border2);border-radius:6px;padding:4px 0;z-index:300;min-width:120px;box-shadow:0 3px 10px rgba(0,0,0,.3)"><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="24" style="width:11px;height:11px"> ≤ 24h</label><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="36" style="width:11px;height:11px"> 25–36h</label><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="48" style="width:11px;height:11px"> 37–48h</label><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="72" style="width:11px;height:11px"> 49–72h</label><label style="display:flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font-size:10px;text-align:left"><input type="checkbox" value="otros" style="width:11px;height:11px"> +72h/sin cita</label><div style="border-top:1px solid var(--border2);margin:3px 0"></div><div style="display:flex;gap:4px;padding:3px 8px"><button onclick="rsHrsClear()" style="flex:1;padding:3px 0;font-size:9px;background:none;border:1px solid var(--border2);border-radius:4px;color:var(--text3);cursor:pointer">✕ Borrar</button><button onclick="rsHrsApply()" style="flex:1;padding:3px 0;font-size:9px;background:var(--brand);border:none;border-radius:4px;color:#000;cursor:pointer;font-weight:600">✓ OK</button></div></div>
         <select id="fRsHrs" onchange="renderResumen()" style="display:none"></select></div>        <select id="fRsHrs" onchange="renderResumen()" style="display:none"></select>
-      <div id="fRsEstopWrap" style="position:relative;display:inline-block"><button id="fRsEstopBtn" onclick="rsToggleEstopDrop(event)" style="background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:6px;height:30px;white-space:nowrap;min-width:120px">Estatus OP<span id="fRsEstopBadge" style="display:none;background:var(--brand);color:#000;border-radius:10px;padding:0 5px;font-size:9px;font-weight:700;line-height:16px"></span><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M0 3l5 5 5-5z"/></svg></button><div id="fRsEstopDrop" style="display:none;position:absolute;top:100%;left:0;z-index:500;background:var(--card);border:1px solid var(--border2);border-radius:8px;padding:4px;min-width:160px;box-shadow:0 4px 20px rgba(0,0,0,.4);margin-top:3px"><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;font-weight:600" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" id="fRsEstopAll" onchange="rsEstopAllChange(this)" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> Todos</label><div style="border-top:1px solid var(--border);margin:2px 0"></div><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR VERIFICAR" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR VERIFICAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR CARGAR" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR CARGAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="PENDIENTE" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> PENDIENTE</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="CARGADO" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> CARGADO</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="EN PROCESO" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> EN PROCESO</label><div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px;padding-left:4px"><button onclick="rsEstopClear()" style="background:none;border:none;color:var(--text3);font-size:10px;cursor:pointer;padding:2px 4px">✕ Limpiar todo</button></div></div></div>
+      <div id="fRsEstopWrap" style="position:relative;display:inline-block"><button id="fRsEstopBtn" onclick="rsToggleEstopDrop(event)" style="background:var(--card);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:6px;height:30px;white-space:nowrap;min-width:120px">Estatus OP<span id="fRsEstopBadge" style="display:none;background:var(--brand);color:#000;border-radius:10px;padding:0 5px;font-size:9px;font-weight:700;line-height:16px"></span><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M0 3l5 5 5-5z"/></svg></button><div id="fRsEstopDrop" style="display:none;position:absolute;top:100%;left:0;z-index:500;background:var(--card);border:1px solid var(--border2);border-radius:8px;padding:4px;min-width:160px;box-shadow:0 4px 20px rgba(0,0,0,.4);margin-top:3px"><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;font-weight:600" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" id="fRsEstopAll" onchange="rsEstopAllChange(this)" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> Todos</label><div style="border-top:1px solid var(--border);margin:2px 0"></div><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR VERIFICAR" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR VERIFICAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR CARGAR" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR CARGAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="PENDIENTE" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> PENDIENTE</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="CARGADO" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> CARGADO</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="EN PROCESO" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> EN PROCESO</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="POR ARMAR" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> POR ARMAR</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="SIG SEMANA" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> SIG SEMANA</label><label style="display:flex;align-items:center;gap:6px;padding:3px 8px;cursor:pointer;border-radius:4px;font-size:11px;user-select:none" onmouseover="this.style.background='var(--navy2)'" onmouseout="this.style.background=''"><input type="checkbox" value="CANCELADO" onchange="rsEstopChange()" style="width:12px;height:12px;cursor:pointer;accent-color:var(--brand)"> CANCELADO</label><div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px;padding-left:4px"><button onclick="rsEstopClear()" style="background:none;border:none;color:var(--text3);font-size:10px;cursor:pointer;padding:2px 4px">✕ Limpiar todo</button></div></div></div>
         <button class="btn" id="fRsPrio" onclick="toggleFiltroPrio()" style="gap:6px">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           Solo prioridad
@@ -1267,7 +1270,7 @@ const ALL_PERSONAL = [
   {id:'10112197',nombre:'JIMENEZ HERNANDEZ ROGELIO',puesto:'AYUDANTE GENERAL',turno:'2'},
   {id:'10117672',nombre:'CORRALES JIMENEZ ANGEL DE JESUS',puesto:'AYUDANTE GENERAL',turno:'2'},
   {id:'10085561',nombre:'ALBARRAN REYES PEDRO CRUZ',puesto:'AYUDANTE GENERAL',turno:'2'},
-  {id:'10113379',nombre:'SANCHEZ MORENO JOSUE ANTONIO',puesto:'Montacarguista',turno:'3'},
+  {id:'10113379',nombre:'SANCHEZ MORENO JOSUE ANTONIO',puesto:'Montacarguista',turno:'2'},
   {id:'10117025',nombre:'AGUILERA DIAZ OSWALDO',puesto:'AYUDANTE GENERAL',turno:'2'},
   {id:'10080847',nombre:'MARTINEZ GONZALEZ MARCELO',puesto:'VERIFICADOR',turno:'2'},
   {id:'10094890',nombre:'RAMIREZ PEREZ CUAUHTEMOC',puesto:'AYUDANTE GENERAL',turno:'2'},
@@ -1323,14 +1326,14 @@ const ALL_PERSONAL = [
 {id:'10122820',nombre:'REYES VARON IRVIN ALFREDO ',puesto:'AYUDANTE GENERAL',turno:'2'},
 {id:'10124658',nombre:'CASTILLO MORALES JOSUE ',puesto:'AYUDANTE GENERAL',turno:'2'},
 {id:'10123771',nombre:'FLORES CRUZ FABIAN ',puesto:'AYUDANTE GENERAL',turno:'2'},
-  {id:'10123044',nombre:'FLORES POLO URIEL ',puesto:'AYUDANTE GENERAL',turno:'2'},
-  {id:'10121753',nombre:'ROJAS ROJAS YAEL AGUSTIN',puesto:'AYUDANTE GENERAL',turno:'2'},
 {id:'10126367',nombre:'DIAZ KING JOSUE DANIEL',puesto:'AYUDANTE GENERAL',turno:'2'},
 {id:'10126364',nombre:'ZETINA REYES LUIS MARIO',puesto:'AYUDANTE GENERAL',turno:'2'},
+
+
 ];
 
 // Derived filtered lists (case-insensitive: el nuevo listado usa MAYÚSCULAS)
-const MONTACARGUISTAS = ALL_PERSONAL.filter(p=>p.puesto.toLowerCase()==='Montacarguista');
+const MONTACARGUISTAS = ALL_PERSONAL.filter(p=>p.puesto.toLowerCase()==='montacarguista');
 const VERIFICADORES   = ALL_PERSONAL.filter(p=>{
   const pu=p.puesto.toLowerCase();
   return pu.includes('verificador')||pu.includes('supervisor')||pu.includes('coordinador');
@@ -1447,9 +1450,51 @@ function parseCitaG(ci){
   }
   return null;
 }
-function _esCargado(r){ return r.estop==='CARGADO' || r.pc===100; }
+// ── Búsqueda de nombres flexible: sin acentos/mayúsculas y en cualquier orden ("Josué Sánchez" encuentra "SANCHEZ MORENO JOSUE ANTONIO")
+function _nrm(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
+function nameMatch(nombre,q){
+  const n=_nrm(nombre), k=_nrm(q); if(!k) return false;
+  if(n.includes(k)) return true;
+  return k.split(' ').every(function(w){ return n.includes(w); });
+}
+// Estatus OP extra (se agregan aquí para que salgan en filtros, filas y Resumen)
+const ESTOP_EXTRA=['POR ARMAR','SIG SEMANA','CANCELADO'];
+const ESTOP_STYLE={
+ 'POR VERIFICAR':'background:rgba(6,182,212,.18);color:#67E8F9;border:1px solid rgba(6,182,212,.3)',
+ 'POR CARGAR':'background:rgba(253,186,116,.18);color:#FCA5A5;border:1px solid rgba(245,158,11,.3)',
+ 'PENDIENTE':'background:rgba(139,92,246,.18);color:#C4B5FD;border:1px solid rgba(139,92,246,.3)',
+ 'CARGADO':'background:rgba(16,185,129,.18);color:#6EE7B7;border:1px solid rgba(16,185,129,.3)',
+ 'EN PROCESO':'background:rgba(245,158,11,.18);color:#FCD34D;border:1px solid rgba(245,158,11,.3)',
+ 'POR ARMAR':'background:rgba(59,130,246,.18);color:#93C5FD;border:1px solid rgba(59,130,246,.3)',
+ 'SIG SEMANA':'background:rgba(148,163,184,.18);color:#CBD5E1;border:1px solid rgba(148,163,184,.3)',
+ 'CANCELADO':'background:rgba(244,63,94,.18);color:#FDA4AF;border:1px solid rgba(244,63,94,.3)'};
+function _noAlertEstop(r){ return r && (r.estop==='CANCELADO'||r.estop==='SIG SEMANA'); }
+function _esCargado(r){ return r.estop==='CARGADO' || r.pc===100 || _noAlertEstop(r); }
 // Horas que le faltan a un flete. Usa la cita (ci) y el texto del semáforo ("2h 8m restantes");
 // si no coinciden (cita vacía o corrida por zona horaria), manda el texto del semáforo ajustado por el tiempo transcurrido.
+
+// Semáforo "en vivo": el texto del archivo ("12h 0m restantes") se descuenta con el tiempo transcurrido desde que se cargó
+function semLive(r){
+  const raw=String((r&&r.sem)||'');
+  if(!/restantes?/i.test(raw)) return {label:raw||'—',cls:scl(raw)};
+  const h=horasRest(r);
+  if(h===null||h===undefined||isNaN(h)) return {label:raw,cls:scl(raw)};
+  const mins=Math.ceil(h*60-0.001);
+  if(mins<=0) return {label:'Fuera de Tiempo',cls:'br'};
+  const hh=Math.floor(mins/60), mm=mins%60;
+  const label=(hh>0?hh+'h '+mm+'m':mm+'m')+' restantes';
+  return {label:label,cls:scl(label)};
+}
+function semLiveTick(){
+  document.querySelectorAll('[data-sememb]').forEach(function(el){
+    const r=(S.rows||[]).find(function(x){ return x.emb===el.dataset.sememb; }); if(!r) return;
+    const v=semLive(r);
+    if(el.dataset.sl===v.label) return;
+    el.dataset.sl=v.label;
+    el.classList.remove('bg','bb','ba','bc','bx','br'); el.classList.add(v.cls);
+    el.textContent=v.label;
+  });
+}
 function horasRest(r){
   const now=Date.now();
   let hCi=null;
@@ -1486,6 +1531,7 @@ function ticker(){
     now.toLocaleDateString('es-MX',{weekday:'short',day:'2-digit',month:'short'}) + '  ' +
     now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 
+  try{ semLiveTick(); }catch(e){}
   // Update semaforo badges that have data-cita: turn red when <2h
   document.querySelectorAll('[data-cita]').forEach(el=>{
     const cita=el.dataset.cita; if(!cita) return;
@@ -1626,6 +1672,7 @@ function nk(v){
 // ─── PARSE XLSX → ARRAY OF OBJECTS ───────────────────────────────────────────
 // Uses raw cell-by-cell approach to handle any header row position
 function parseFile(ab){
+  if(typeof XLSX==='undefined'){ alert('La librería de Excel todavía se está descargando (conexión lenta). Espera unos segundos y vuelve a subir el archivo.'); throw new Error('XLSX no cargado'); }
   const wb=XLSX.read(ab,{type:'array',cellDates:true,raw:false});
   const ws=wb.Sheets[wb.SheetNames[0]];
   // Get as 2D array (array of arrays)
@@ -2746,7 +2793,7 @@ function sort(th){
 
 // ─── ESTATUS OP badge ─────────────────────────────────────────────────────────
 function estBadge(v){
-  const map={'POR VERIFICAR':'est-pv','POR CARGAR':'est-pc','EN PROCESO':'est-ep','PENDIENTE':'est-pe','CARGADO':'est-ca'};
+  const map={'POR VERIFICAR':'est-pv','POR CARGAR':'est-pc','EN PROCESO':'est-ep','PENDIENTE':'est-pe','CARGADO':'est-ca','POR ARMAR':'est-pa','SIG SEMANA':'est-ss','CANCELADO':'est-cn'};
   const cls=map[v]||'';
   return cls?`<span class="b ${cls}">${v}</span>`:`<span style="color:var(--text3);font-size:10px">—</span>`;
 }
@@ -2945,7 +2992,7 @@ function render(){
       : r.prio         ? '<span class="b ba" style="font-size:9px">⭐ PRIORIDAD</span>'
       : '';
 
-    const opts=['','POR VERIFICAR','POR CARGAR','PENDIENTE','CARGADO'].map(v=>
+    const opts=['','POR VERIFICAR','POR CARGAR','PENDIENTE','CARGADO'].concat(ESTOP_EXTRA).map(v=>
       `<option${r.estop===v?' selected':''}>${v}</option>`).join('');
 
 
@@ -2964,10 +3011,10 @@ function render(){
       <td>${(()=>{
         const _hL=(typeof horasRest==='function')?horasRest(r):null;
         const urgente=_hL!==null&&_hL>=0&&_hL<2;
-        const badgeCls=urgente?'br':scl(r.sem);
-        // Show r.sem label (from XLSX) — respects Fuera de Tiempo etc
-        const label=urgente?(r.sem||'Sin estado')+' ⚠':(r.sem||'—');
-        return `<span class="b ${badgeCls}" data-cita="${r.ci||''}" style="white-space:nowrap">${es(label)}</span>`;
+        const _sl2=semLive(r);
+        const badgeCls=urgente?'br':_sl2.cls;
+        const label=urgente?_sl2.label+' ⚠':_sl2.label;
+        return `<span class="b ${badgeCls}" data-cita="${r.ci||''}" data-sememb="${es(r.emb)}" data-sl="${es(_sl2.label)}" style="white-space:nowrap">${es(label)}</span>`;
       })()}</td>
       <td style="font-size:10.5px;color:var(--text2)">${es(r.tra||'—')}</td>
       <td>${(()=>{
@@ -3036,9 +3083,9 @@ function render(){
               'PENDIENTE':'background:rgba(139,92,246,.18);color:#C4B5FD;border:1px solid rgba(139,92,246,.3)',
               'CARGADO':'background:rgba(16,185,129,.18);color:#6EE7B7;border:1px solid rgba(16,185,129,.3)',
               'EN PROCESO':'background:rgba(245,158,11,.18);color:#FCD34D;border:1px solid rgba(245,158,11,.3)'};
-            return _emap[r.estop||'PENDIENTE']||'background:var(--card);color:var(--text3)';
+            return ESTOP_STYLE[r.estop||'PENDIENTE']||_emap[r.estop||'PENDIENTE']||'background:var(--card);color:var(--text3)';
           })()}">${
-          ['','POR VERIFICAR','POR CARGAR','PENDIENTE','CARGADO','EN PROCESO'].map(v=>`<option value="${v}"${(r.estop||'PENDIENTE')===v?' selected':''}>${v||'— estatus —'}</option>`).join('')
+          ['','POR VERIFICAR','POR CARGAR','PENDIENTE','CARGADO','EN PROCESO'].concat(ESTOP_EXTRA).map(v=>`<option value="${v}"${(r.estop||'PENDIENTE')===v?' selected':''}>${v||'— estatus —'}</option>`).join('')
         }</select>
       </td>
     </tr>`;
@@ -3271,7 +3318,7 @@ function acFilter(inp, lista, idx, field){
   }
   const q=inp.value.toLowerCase().trim();
   if(!q){drop.style.display='none';return;}
-  const hits=lista.filter(p=>(p.nombre||'').toLowerCase().includes(q)||String(p.id||'').includes(q)).slice(0,8);
+  const hits=lista.filter(p=>nameMatch(p.nombre,q)||String(p.id||'').includes(q)).slice(0,8);
   if(!hits.length){drop.style.display='none';return;}
   drop.innerHTML=hits.map((p,i)=>`<div style="padding:6px 10px;cursor:pointer;font-size:11px;border-bottom:1px solid var(--border)" onmousedown="event.preventDefault()">
     <span style="font-weight:500">${p.nombre}</span>
@@ -5413,7 +5460,7 @@ function dvAcMonta(inp, i){
   }
   const q=inp.value.toLowerCase().trim();
   if(!q){drop.style.display='none';return;}
-  const hits=MONTACARGUISTAS.filter(m=>m.nombre.toLowerCase().includes(q)||m.id.includes(q)).slice(0,8);
+  const hits=MONTACARGUISTAS.filter(m=>nameMatch(m.nombre,q)||m.id.includes(q)).slice(0,8);
   if(!hits.length){drop.style.display='none';return;}
   drop.innerHTML=hits.map(m=>`<div style="padding:6px 10px;cursor:pointer;font-size:11px;border-bottom:1px solid var(--border)" onmousedown="event.preventDefault()">
     <span style="font-weight:500">${m.nombre}</span>
@@ -6308,7 +6355,7 @@ function dvRender(){
                       placeholder="Escribe el nombre..."
                       style="width:100%;height:30px;font-size:10.5px"
                       onchange="(function(v){
-                        const m=MONTACARGUISTAS.find(x=>x.nombre.toLowerCase()===v.toLowerCase()||x.id===v);
+                        const m=MONTACARGUISTAS.find(x=>x.nombre.toLowerCase()===v.toLowerCase()||x.id===v)||(function(){var h=MONTACARGUISTAS.filter(x=>nameMatch(x.nombre,v));return h.length===1?h[0]:undefined;})();
                         dvSet(${i},'monta',m?m.id:v);
                       })(this.value)">
                   </div>
@@ -6763,7 +6810,9 @@ function matchHrsFilter(r, hrsVals){
   let _hL = null;
   const _semStr = String(r.sem||'').trim();
   const _semHM = _semStr.match(/(\d+)h\s*(\d+)m/);
-  if(_semHM){
+  if(/restantes?/i.test(_semStr) && horasRest(r)!==null && !isNaN(horasRest(r))){
+    _hL = horasRest(r);
+  } else if(_semHM){
     _hL = parseInt(_semHM[1]) + parseInt(_semHM[2])/60;
   } else if(_semStr.match(/^(\d+)m\s*restantes?/i)){
     _hL = parseInt(_semStr)/60;
@@ -7076,12 +7125,12 @@ function renderResumen(){
 
     // Semaforo badge
     const semUrgente=(()=>{ if(!r.ci) return false; const d=new Date(r.ci); return !isNaN(d)&&(d-new Date())/3600000>=0&&(d-new Date())/3600000<2; })();
-    const semBadgeCls=semUrgente?'br':scl(r.sem);
-    // Use r.sem label from XLSX — respects Fuera de Tiempo, En Tiempo etc
-    const semLabel=semUrgente?(r.sem||'Sin estado')+' ⚠':(r.sem||'—');
-    const semCell=`<div><span class="b ${semBadgeCls}" data-cita="${r.ci||''}">${es(semLabel)}</span>${r.con?`<div style="margin-top:4px;font-size:10px;color:var(--text2);font-family:'IBM Plex Mono',monospace;font-weight:600">${fmtCortina(r.con)}</div>`:''}</div>`;
+    const _sl=semLive(r);
+    const semBadgeCls=semUrgente?'br':_sl.cls;
+    const semLabel=semUrgente?_sl.label+' ⚠':_sl.label;
+    const semCell=`<div><span class="b ${semBadgeCls}" data-cita="${r.ci||''}" data-sememb="${es(r.emb)}" data-sl="${es(_sl.label)}">${es(semLabel)}</span>${r.con?`<div style="margin-top:4px;font-size:10px;color:var(--text2);font-family:'IBM Plex Mono',monospace;font-weight:600">${fmtCortina(r.con)}</div>`:''}</div>`;
 
-    const opts=['','POR VER. PICK','POR CARGAR','CARGADO','SIG SEMANA','CANCELADO','POR CUSTOMIZAR'].map(v=>
+    const opts=['','POR VERIFICAR','POR CARGAR','PENDIENTE','CARGADO'].concat(ESTOP_EXTRA).map(v=>
       `<option value="${v}"${(r.estop||'PENDIENTE')===v?' selected':''}>${v||'— estatus —'}</option>`).join('');
 
     // Transporte badge
@@ -7144,9 +7193,9 @@ function renderResumen(){
                 'PENDIENTE':'background:rgba(139,92,246,.18);color:#C4B5FD;border:1px solid rgba(139,92,246,.3)',
                 'CARGADO':'background:rgba(16,185,129,.18);color:#6EE7B7;border:1px solid rgba(16,185,129,.3)',
                 'EN PROCESO':'background:rgba(245,158,11,.18);color:#FCD34D;border:1px solid rgba(245,158,11,.3)'};
-              return _em[r.estop||'PENDIENTE']||'background:var(--card);color:var(--text3)';
+              return ESTOP_STYLE[r.estop||'PENDIENTE']||_em[r.estop||'PENDIENTE']||'background:var(--card);color:var(--text3)';
             })()}">${opts}</select>`
-        : `<span class="b ${{'POR VERIFICAR':'bb','POR CARGAR':'bc','PENDIENTE':'bp','CARGADO':'bg','EN PROCESO':'ba'}[r.estop]||'bx'}" style="font-size:10px;white-space:nowrap">${es(r.estop||'PENDIENTE')}</span>`
+        : `<span class="b ${{'POR VERIFICAR':'bb','POR CARGAR':'bc','PENDIENTE':'bp','CARGADO':'bg','EN PROCESO':'ba','POR ARMAR':'bb','SIG SEMANA':'bx','CANCELADO':'br'}[r.estop]||'bx'}" style="font-size:10px;white-space:nowrap">${es(r.estop||'PENDIENTE')}</span>`
       }</td>
       <td style="text-align:center">${pendTareaHtml}</td>
       <td style="text-align:center">${pendPickHtml}</td>
@@ -8720,7 +8769,7 @@ function toggleTema(){
   applyTema(t);
 }
 applyTema(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');
-(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v18dic-2130'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
+(function(){ var c=document.getElementById('clk'); if(c&&c.parentNode){ var v=document.createElement('span'); v.textContent='v30dic-1320'; v.title='Versión de esta página: si un equipo muestra otra, está desactualizado'; v.style.cssText='font-size:9px;opacity:.55;margin-left:6px;font-family:monospace'; c.parentNode.insertBefore(v,c.nextSibling); } })();
 </script>
 
 
@@ -8765,7 +8814,7 @@ applyTema(document.documentElement.getAttribute('data-theme')==='light'?'light':
     <li><b>Pal.</b> y <b>Picking</b>: los pallets y restos <u>siempre</u> vienen del PTR (columnas Pallets y Restos). Picking pendiente = Restos del PTR − lo ya armado. Si queda en 0 aparece "Listo"; "N/A" significa que el PTR no trae Restos para ese flete.</li>
     <li><b>%Tareas / %Restos / %Carga</b>: avance que viene del Detalle. Un flete con %Carga = 100 pasa solo a CARGADO; uno con menos de 100 no se marca cargado.</li>
     <li><b>Precarga, Montacarguista, Verificador, Customizador</b>: se asignan escribiendo/seleccionando en la fila. Al pasar el mouse sobre el nombre se ve el nombre completo.</li>
-    <li><b>Estatus Op.</b>: PENDIENTE, POR VERIFICAR,POR ARMAR,CANCELADO,SIG SEMANA, POR CARGAR, EN PROCESO o CARGADO. Se cambia en la fila.</li>
+    <li><b>Estatus Op.</b>: PENDIENTE, POR VERIFICAR, POR ARMAR, POR CARGAR, EN PROCESO, CARGADO, SIG SEMANA o CANCELADO. Se cambia en la fila. Los fletes en CANCELADO o SIG SEMANA no generan alertas.</li>
    </ul>
    <p>Haz clic en una fila para seleccionarla: se muestran burbujas con el <b>contenedor</b> (📦) y los <b>comentarios</b> (💬) del flete. Con la caja de búsqueda y los filtros (horas, estatus, con/sin transporte, picking pendiente, tareas faltantes) encuentras lo que necesitas; puedes ordenar tocando el encabezado de una columna.</p>
 
