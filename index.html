@@ -1267,7 +1267,7 @@ const ALL_PERSONAL = [
   {id:'10112197',nombre:'JIMENEZ HERNANDEZ ROGELIO',puesto:'AYUDANTE GENERAL',turno:'2'},
   {id:'10117672',nombre:'CORRALES JIMENEZ ANGEL DE JESUS',puesto:'AYUDANTE GENERAL',turno:'2'},
   {id:'10085561',nombre:'ALBARRAN REYES PEDRO CRUZ',puesto:'AYUDANTE GENERAL',turno:'2'},
-  {id:'10113379',nombre:'SANCHEZ MORENO JOSUE ANTONIO',puesto:'Montacarguista',turno:'2'},
+  {id:'10113379',nombre:'SANCHEZ MORENO JOSUE ANTONIO',puesto:'Montacarguista',turno:'3'},
   {id:'10117025',nombre:'AGUILERA DIAZ OSWALDO',puesto:'AYUDANTE GENERAL',turno:'2'},
   {id:'10080847',nombre:'MARTINEZ GONZALEZ MARCELO',puesto:'VERIFICADOR',turno:'2'},
   {id:'10094890',nombre:'RAMIREZ PEREZ CUAUHTEMOC',puesto:'AYUDANTE GENERAL',turno:'2'},
@@ -1330,7 +1330,7 @@ const ALL_PERSONAL = [
 ];
 
 // Derived filtered lists (case-insensitive: el nuevo listado usa MAYÚSCULAS)
-const MONTACARGUISTAS = ALL_PERSONAL.filter(p=>p.puesto.toLowerCase()==='montacarguista');
+const MONTACARGUISTAS = ALL_PERSONAL.filter(p=>p.puesto.toLowerCase()==='Montacarguista');
 const VERIFICADORES   = ALL_PERSONAL.filter(p=>{
   const pu=p.puesto.toLowerCase();
   return pu.includes('verificador')||pu.includes('supervisor')||pu.includes('coordinador');
